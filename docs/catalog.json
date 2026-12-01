@@ -63,6 +63,18 @@
       "install": "brew install --formula octolab/tap/pulse"
     },
     {
+      "module": "go.octolab.org/tact/reminders",
+      "group": "tools",
+      "kind": "tool",
+      "emoji": "📅",
+      "title": "Tact Reminders",
+      "tagline": "See every deadline coming.",
+      "summary": "Reminders that stay in view from the day you can start until the day they are due, each a Markdown note in your Obsidian vault. A local dashboard, the terminal and your AI agents read the same timeline.",
+      "site": "https://reminders.octolab.org/",
+      "releaseNotes": "https://reminders.octolab.org/changelog/v{version}/",
+      "install": "brew install --formula octolab/tap/reminders"
+    },
+    {
       "module": "go.octolab.org",
       "group": "libraries",
       "kind": "library",
