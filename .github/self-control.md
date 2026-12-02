@@ -27,6 +27,14 @@ prefix; the archived breakit.
 
 ## Watch
 
+- [ ] **Before a module publishes with octomation/vanity-action v0.2.0**
+  (by hand or from Dependabot): the catalog takes what that version writes
+  from a publisher, `cards/<name>/index.json` with `thumb.png` and
+  `history/<name>/<tag>.json`, checks them with the `schema/vanity.cue` it
+  pins by an npm dependency on the tag v0.2.0, and builds its pages from
+  them. On 2026-12-07 `main` has neither `cards/` nor `history/`. Proven
+  when the first module publishes with v0.2.0 and the delivery of that
+  commit is green; until then the modules stay on v0.1.0.
 - [ ] **On the first Nextra release after 4.6.1** (shuding/nextra#4990): move
   the `nextra-theme-docs` override in `docs/package.json` to zod 4.6.6 or
   later, or drop it, and drop the katex and minimatch overrides its ranges
