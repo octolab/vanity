@@ -9,3 +9,5 @@
 !/verify-live.sh
 !/releaser-secrets.sh
 !/.gitignore
+!/hub.py
+!/hub.css

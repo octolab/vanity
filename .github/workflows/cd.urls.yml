@@ -1,26 +1,35 @@
 name: Continuous delivery
 
-# Publishers (projects with the OctoLab Releaser App key) push entries to main;
-# the maintainer pushes everything else. This workflow file is the trust
-# anchor: the App has no `workflows` permission, so a publisher cannot change
-# it. The gate below judges the candidate commit with code from this file and
-# from the last deployed revision only, never with the candidate's own files.
+# Publishers (projects with the OctoLab Releaser App key) push their entries,
+# cards and files of versions to main; the maintainer pushes everything else,
+# the initial filling of describe and revoke included. This
+# workflow file is the trust anchor: the App has no `workflows` permission, so
+# a publisher cannot change it. The gate below judges the commits since the
+# last deployment with code from this file and from the last deployed revision
+# only, never with the candidate's own files.
+#
+# It also is the build of the site: on a push to main (a publication pushes
+# with the App's token, and that push starts this workflow) and by hand. The
+# site reads this repository only: no neighbour's hub, no schedule, no event
+# between hubs (the neighbours come in each record's `neighbors`). It
+# always builds the head of main.
 
 on:
   push:
     branches: [ main ]
-    paths:
+    paths: # hub: what rebuilds the site
       - '.github/actions/**'
       - '.github/settings.json'
       - '.github/workflows/cd.urls.yml'
       - 'bin/**'
-      - 'docs/**'
+      - 'cards/**'
+      - 'history/**'
+      - 'hub/**'
       - 'modules/**'
+      - 'revoked/**'
+      - 'schema/**'
       - 'Makefile'
       - 'Taskfile'
-
-  schedule:
-    - cron: 0 7 1 * * # at 07:00 on day-of-month 1, UTC
 
   workflow_dispatch:
     inputs:
@@ -36,9 +45,10 @@ on:
         type: boolean
         default: false
 
-# a newer run waits instead of cancelling a deploy in flight; GitHub keeps only
-# the newest pending run, which is safe because the gate covers everything
-# since the last successful deployment, not only its own push
+# never cancelled in progress: GitHub keeps one pending run per group and
+# cancels an older pending one, harmless: every run builds the head of main and
+# the gate covers everything since the last deployment. The deploys take turns
+# in the job-level group pages-deploy below
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -47,13 +57,17 @@ permissions:
   contents: read
 
 env:
-  # the only identity whose pushes may change files outside modules/
+  # the only identity whose pushes may change files outside modules/, cards/
+  # and history/
   MAINTAINER_LOGIN: kamilsk
   MAINTAINER_ID: '1165416'
+  # what a push not by the maintainer may change (CONTRACT §1, §11 of vanity-action)
+  ENTRY_PATH: '^modules/[A-Za-z0-9._/-]+\.json$'
+  CARD_PATH: '^cards/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/(index\.json|thumb\.png)$'
+  HISTORY_PATH: '^history/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.json$'
   # bin/ needs only the standard library of Python 3.9+: every job runs the
-  # python3 of the runner image (3.12 on ubuntu-24.04); the catalog page in
-  # docs/ is built with Node and its locked npm dependencies, the maintainer's
-  # like everything outside modules/ (the gate checks it)
+  # python3 of the runner image (3.12 on ubuntu-24.04); the check of CONTRACT
+  # §7 needs cue (installed with go) and Node.js (on the image) for vet
 
 jobs:
   gate:
@@ -64,18 +78,30 @@ jobs:
       deployments: read
     outputs:
       base: ${{ steps.attribute.outputs.base }}
+      sha: ${{ steps.head.outputs.sha }}
+      started: ${{ steps.started.outputs.at }}
 
     steps:
+      # before the head of main is read: a site
+      # that went live after this moment may be newer (bin/lib/site/current.sh)
+      - name: Note the start of the run
+        id: started
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
+      # the head of main when the run starts, once: the gate, the build, the
+      # deploy and the live check all take this commit
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: main
           fetch-depth: 0
-          fetch-tags: true
           persist-credentials: false
+      - name: Name the head of main
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
 
       # A1 on this push alone, from the event and independent of the activity
-      # API: a push not by the maintainer may change entries only
+      # API: a push not by the maintainer may change entries, cards and files
+      # of versions only
       - name: Check the paths of this push
         if: github.event_name == 'push'
         env:
@@ -94,9 +120,9 @@ jobs:
             exit 1
           fi
           outside=$(git diff --name-only --no-renames "${BEFORE}" "${AFTER}" |
-            grep -Ev '^modules/[A-Za-z0-9._/-]+\.json$' || true)
+            grep -Ev -e "${ENTRY_PATH}" -e "${CARD_PATH}" -e "${HISTORY_PATH}" || true)
           if [[ -n ${outside} ]]; then
-            echo "::error::This push by ${SENDER} changed paths outside modules/<module path>.json."
+            echo "::error::This push by ${SENDER} changed paths outside modules/<module path>.json, cards/<name>/ and history/<name>/<tag>.json."
             printf '%q\n' "${outside}"
             exit 1
           fi
@@ -108,7 +134,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           ACTOR: ${{ github.actor }}
           ACTOR_ID: ${{ github.actor_id }}
@@ -227,28 +253,65 @@ jobs:
           PY
 
       # A1: in this file, not in a candidate script
-      - name: Check that publishers changed entries only
+      - name: Check that publishers changed entries, cards and files of versions only
         env:
           UNTRUSTED: ${{ runner.temp }}/gate/untrusted
         run: |
           set -euo pipefail
           status=0
-          grep -Ev '^modules/[A-Za-z0-9._/-]+\.json$' "${UNTRUSTED}" > "${RUNNER_TEMP}/gate/outside" || status=$?
+          grep -Ev -e "${ENTRY_PATH}" -e "${CARD_PATH}" -e "${HISTORY_PATH}" "${UNTRUSTED}" > "${RUNNER_TEMP}/gate/outside" || status=$?
           case ${status} in
-            1) echo "$(wc -l < "${UNTRUSTED}") publisher-written entries" ;;
+            1) echo "$(wc -l < "${UNTRUSTED}") publisher-written entries, cards and files of versions" ;;
             0)
               while IFS= read -r path; do
-                printf '::error::A push not by the maintainer changed %q; only modules/<module path>.json is open to publishers.\n' "${path}"
+                printf '::error::A push not by the maintainer changed %q; only modules/<module path>.json, cards/<name>/{index.json,thumb.png} and history/<name>/<tag>.json are open to publishers.\n' "${path}"
               done < "${RUNNER_TEMP}/gate/outside"
               exit 1
               ;;
             *) echo '::error::Cannot read the list of publisher-written paths.'; exit 1 ;;
           esac
 
-      # the validator of the last deployed revision judges the publishers
+      # the check of the hub, CONTRACT §7 of vanity-action: schema/ is the
+      # maintainer's (the step above passed), and the bytes are checked by
+      # the action at the version this file pins
+      - name: Set up Go environment
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: 1.27.4, cache: false }
+      - name: Install cue
+        run: go install cuelang.org/go/cmd/cue@v0.18.0
+      - name: Check the entries, the cards and the files of versions
+        run: |
+          entries="$(git ls-files 'modules/*.json')"
+          # a checkout without entries is no catalog: refuse, never "OK"
+          [ -n "${entries}" ] || { echo '::error::no modules/*.json here: not the root of a catalog'; exit 1; }
+          # a card of a schema newer than the pinned one is kept as it is and
+          # not checked, as the action does: the maintainer updates the pin
+          files="${entries}"$'\n'"$(git ls-files 'history/*.json' 'revoked/*.json')"
+          for card in $(git ls-files 'cards/*/index.json'); do
+            if jq -e '(.schema | type) == "number" and .schema > 1' "${card}" >/dev/null; then
+              echo "::warning::${card}: a schema newer than schema/vanity.cue; update the pin"
+            else
+              files="${files}"$'\n'"${card}"
+            fi
+          done
+          # shellcheck disable=SC2086 # one argument per file
+          "$(go env GOPATH)/bin/cue" vet -c schema/vanity.cue --with-context -l '"files"' -l filename ${files}
+      # vanity-action needs Node.js 22 or newer (CONTRACT §7): not the image's
+      - name: Set up Node.js environment
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24 }
+      - name: Check the bytes
+        run: npx --yes github:octomation/vanity-action#92d3b1149862cb38f8c2bc21eec16b40cc05480e vet . # v0.2.0
+
+      # the validator of the last deployed revision judges the publishers; a
+      # card and its files of versions keep the repository_id the owner's
+      # registry admits for its name. The registry is a variable of the
+      # organization, PUB_VANITY, read into the environment of this step and
+      # passed to no action
       - name: Check publisher-written entries with the deployed validator
         env:
           BASE: ${{ steps.attribute.outputs.base }}
+          PUB_VANITY: ${{ vars.PUB_VANITY }}
           WORK: ${{ runner.temp }}/gate
         run: |
           set -euo pipefail
@@ -268,19 +331,6 @@ jobs:
       - name: Report the self-publishing progress
         run: python3 -I bin/catalog.py --root . progress --summary "${GITHUB_STEP_SUMMARY}"
 
-      # A3: a catalog tag counts only on a commit of main
-      - name: Check the catalog tags
-        env:
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          git for-each-ref --format='%(refname:strip=2)' 'refs/tags/' |
-            grep -E -- '--v[0-9]+\.[0-9]+\.[0-9]+$' |
-            while IFS= read -r tag; do
-              if ! git merge-base --is-ancestor "refs/tags/${tag}^{commit}" "${HEAD_SHA}"; then
-                printf '::warning::Catalog tag %q is not on main; it is not honoured.\n' "${tag}"
-              fi
-            done
-
   build:
     name: Building
     needs: [ gate ]
@@ -290,17 +340,16 @@ jobs:
       pages: read
 
     steps:
-      # the full history gives every card the date of its release (catalog tags)
+      # the site reads the files of this commit only: the day of each version
+      # is in its file of version, not in the tags of the hub
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          fetch-tags: true
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - name: Set up GitHub Pages
         id: pages
-        uses: actions/configure-pages@v6.0.0
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Check the custom domain
         env:
           PAGES_HOST: ${{ steps.pages.outputs.host }}
@@ -315,23 +364,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 bin/pages.py settings
 
-      - name: Set up Node.js environment
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: docs/package-lock.json
-          check-latest: true
-      - name: Install the dependencies of the catalog page
-        run: make deps
-      # the catalog page laid over the import pages, verified page by page
+      # hub: the catalog's build of the pages from modules/, cards/ (thumb.png
+      # next to each card), history/ and revoked/: the import pages, the
+      # catalog page and a page per public module with its neighbours and its
+      # versions, verified page by page
       - name: Build static HTML
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}/
         run: make
       # the go command against this build, before it is deployed
       - name: Set up Go environment
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: 1.27.4, cache: false }
       # modules the maintainer chose, which sum.golang.org already knows
       - name: Resolve modules through this build
@@ -348,12 +389,45 @@ jobs:
         if: steps.all.outcome == 'failure'
         run: echo '::warning title=Resolve::A released module does not resolve through this build; see the step above. The deploy goes on.'
       - name: Upload the site
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with: { path: dist }
+
+  # whether this build goes live (bin/lib/site/current.sh), decided in a job
+  # of its own: a job of the environment github-pages leaves a deployment of
+  # the commit of the event even when it deploys nothing, and the gate and
+  # the check of the live site take the last successful one for the live site
+  ready:
+    name: Deciding the deploy
+    needs: [ gate, build ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      deployed: ${{ steps.current.outputs.deployed }}
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - name: Check that main has not moved on
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
+          STARTED: ${{ needs.gate.outputs.started }}
+        run: bin/lib/site/current.sh "${REPOSITORY}" "${HEAD_SHA}" "${STARTED}" >> "${GITHUB_OUTPUT}"
 
   deploy:
     name: Deploying
-    needs: [ build ]
+    needs: [ gate, build, ready ]
+    if: ${{ needs.ready.outputs.deployed == 'true' }}
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -363,14 +437,37 @@ jobs:
       deployments: read
       id-token: write
       pages: write
+    outputs:
+      deployed_at: ${{ steps.done.outputs.at }}
 
     steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      # ready said yes; a newer site may have gone live while this one waited
+      # for its turn (pages-deploy): then fail, never go live over it and
+      # never end this job successfully without a deploy. A newer commit of
+      # main not yet live is no reason: its run deploys after this one
+      - name: Check again that main has not moved on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
+          STARTED: ${{ needs.gate.outputs.started }}
+        run: |
+          set -euo pipefail
+          if ! bin/lib/site/current.sh "${REPOSITORY}" "${HEAD_SHA}" "${STARTED}" live >/dev/null; then
+            echo "::error::A site went live after this run started (${STARTED}), while it waited for its turn: this run does not go over it."
+            exit 1
+          fi
       # a re-run of an old run's deploy job skips the gate: never go back
       - name: Check that the live site is not newer
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ needs.gate.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           ACTOR: ${{ github.actor }}
           ACTOR_ID: ${{ github.actor_id }}
@@ -407,40 +504,69 @@ jobs:
           esac
       - name: Deploy it to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5.0.1
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # a deployment created after this moment replaced this one (live)
+      - name: Note the time of the deploy
+        id: done
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
 
   # Pages answers from a CDN with a 10-minute cache: retry, do not ignore
   live:
     name: Verifying the live site
     needs: [ gate, deploy ]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: read # superseded.sh
 
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.gate.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       # this build's manifest, a page for every package, and a 404 for every
       # page of the previous deployment this one dropped
+      # a newer run may deploy while this one checks: then the live site is
+      # that run's to verify, and a failure here is a notice, not a failure
       - name: Verify every published package
         env:
           BASE: ${{ needs.gate.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEPLOYED_AT: ${{ needs.deploy.outputs.deployed_at }}
         run: |
           python3 bin/verify.py --url https://go.octolab.org --packages \
-            ${BASE:+--previous "${BASE}"} --attempts 24 --delay 30
-      # the catalog page for people: assets, a card per module at its version,
-      # the site's 404, and http:// redirecting to https:// (Enforce HTTPS);
-      # Pages caches / for 10 minutes: 48 tries 15 s apart outlast it
+            ${BASE:+--previous "${BASE}"} --attempts 24 --delay 30 && exit 0
+          bin/lib/site/superseded.sh "${REPOSITORY}" "${DEPLOYED_AT}"
+      # the catalog page for people: assets, a row per described module at
+      # the version of this commit, the site's 404, and http:// redirecting
+      # to https:// (Enforce HTTPS); Pages caches / for 10 minutes: 48 tries
+      # 15 s apart outlast it
       - name: Smoke-test the catalog page
-        run: python3 bin/pages.py smoke https://go.octolab.org/ --retries 48
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEPLOYED_AT: ${{ needs.deploy.outputs.deployed_at }}
+        run: |
+          python3 bin/pages.py smoke https://go.octolab.org/ --retries 48 && exit 0
+          bin/lib/site/superseded.sh "${REPOSITORY}" "${DEPLOYED_AT}"
+      # actions.sha_pinning_required of .github/settings.json against GitHub,
+      # after the deploy, so it never holds the site back: a difference fails
+      # with the gh command that aligns them; the workflow token may not read
+      # the permissions of actions (Administration read): on HTTP 403 it only
+      # warns and names pages.py doctor; any other error fails
+      - name: Check the SHA pinning of actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 bin/pages.py pinning
 
   # inline, not a local action: main may hold a publisher's change that the
   # gate rejected, and this job holds the Slack webhook
   notify:
     name: Notifying
-    needs: [ gate, build, deploy, live ]
+    needs: [ gate, build, ready, deploy, live ]
     runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
     env:
@@ -464,7 +590,7 @@ jobs:
       - name: Send Slack notification
         if: ${{ env.SLACK_WEBHOOK != '' }}
         continue-on-error: true
-        uses: rtCamp/action-slack-notify@v2.4.1
+        uses: rtCamp/action-slack-notify@06cc13f74fa8d4d2296c09455d91e9453e4025f4 # v2.4.1
         env:
           SLACK_COLOR: ${{ contains(needs.*.result, 'failure') && 'failure' || 'success' }}
           SLACK_FOOTER: made with ❤️ for everyone by <https://www.octolab.org/|OctoLab>

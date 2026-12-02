@@ -3,15 +3,24 @@
 
   settings            the Pages configuration on GitHub (source, custom domain,
                       Enforce HTTPS) against .github/settings.json; needs gh.
-  smoke [SITE]        the deployed catalog page (default https://go.octolab.org/):
-                      its assets, og:image and icon, a card per module at the
-                      version of the catalog, the site's own 404, the shared
-                      stylesheet of the package pages, http:// redirecting to
-                      https:// permanently (the page and ?go-get=1 alike) and
-                      the default domain redirecting to the custom one.
-                      --retries N tries again every 15 s while Pages still
-                      serves the previous deployment.
-  doctor              settings, workflows and the live site, with what to do.
+  smoke [SITE]        the deployed site (default https://go.octolab.org/): the
+                      catalog page and its stylesheet, a row per described
+                      public module at the version of this checkout, the
+                      icon, modules.yml, the
+                      shared stylesheet of the package pages, the site's own
+                      404, http:// redirecting to https:// permanently (the
+                      page and ?go-get=1 alike) and the default domain
+                      redirecting to the custom one. --retries N tries again
+                      every 15 s while Pages still serves the previous
+                      deployment.
+  pinning             actions.sha_pinning_required on GitHub against
+                      .github/settings.json: ok, or a failure with the gh
+                      command that aligns them; only a warning when the token
+                      may not read the permissions of actions (HTTP 403: the
+                      workflow's cannot, they need Administration read).
+                      Run by the delivery after the deploy.
+  doctor              settings (Pages, the SHA pinning of actions), workflows
+                      and the live site, with what to do.
 
 The go command's side of the site (go-import and go-source of every page) is
 bin/verify.py --url. The standard library only; settings and doctor ask
@@ -32,6 +41,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog  # noqa: E402
+import hub  # noqa: E402
 import verify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +52,11 @@ REPOSITORY = "octolab/vanity"
 def settings(root=ROOT):
     data = json.loads(Path(root, SETTINGS).read_text(encoding="utf-8"))
     return data.get("pages") or {}, data.get("workflows") or {}
+
+
+def actions(root=ROOT):
+    """The declared permissions of actions: {"sha_pinning_required": true}."""
+    return json.loads(Path(root, SETTINGS).read_text(encoding="utf-8")).get("actions") or {}
 
 
 def gh(*args):
@@ -96,52 +111,44 @@ def probe(url, method="GET"):
         return 0, "", None, str(getattr(error, "reason", error))
 
 
-def card_errors(page, items, site):
-    """Every module has its card (data-module) on the page; a released one shows its version."""
+def row_errors(page, models, site):
+    """Every described public module has its row on the catalog page."""
+    return [f"{site}: {m['module']} has no row #{m['anchor']} on the page"
+            for m in models if m["place"] in ("catalog", "earlier") and f'id="{html.escape(m["anchor"])}"' not in page]
+
+
+def version_errors(page, models, site):
+    """Each row shows the version of this checkout: the site is not older
+    than the catalog."""
     errors = []
-    for item in items:
-        marker = f'data-module="{html.escape(item["module"])}"'
-        start = page.find(marker)
-        if start < 0:
-            errors.append(f"{site}: {item['module']} has no card on the page")
+    for m in models:
+        if m["place"] not in ("catalog", "earlier") or not m["version"]:
             continue
-        end = min([i for i in (page.find("</article>", start), page.find("</li>", start)) if i >= 0] or [len(page)])
-        card = page[start:end]
-        # a private module is listed by its path only
-        if item["visibility"] == "public" and item["version"] and f">{item['version']}<" not in card:
-            errors.append(f"{site}: {item['module']} is not shown at {item['version']}; "
-                          "the page is older than the catalog, rebuild it")
+        start = page.find(f'id="{html.escape(m["anchor"])}"')
+        row = page[start:page.find("</article>", start)] if start >= 0 else ""
+        # the version is the text of its element in the side of the row (not
+        # the folded versions of the root module), with a link or without, and
+        # with its day after " · " when it has one
+        shown = re.search(r'<span class="version">(?:<a [^>]*>)?([^<·]*?)(?:</a>)?(?: · [^<]*)?</span>', row)
+        if row and (shown is None or html.unescape(shown.group(1).strip()) != m["version"]):
+            errors.append(f"{site}: the row of {m['module']} does not show {m['version']}; "
+                          "the site is older than the catalog, rebuild it")
     return errors
 
 
-def smoke_once(site, items, pages, missing="vanity-smoke-missing-page"):
+def smoke_once(site, models, pages, missing="vanity-smoke-missing-page"):
     errors = []
     status, kind, _, page = probe(site)
     if status != 200 or "text/html" not in kind:
         return [f"{site}: HTTP {status}, want the catalog page"]
-    assets = sorted(set(re.findall(r'(?:href|src)="(/_next/static/[^"]+\.(?:css|js))"', page)))
-    if not assets:
-        errors.append(f"{site}: no /_next/static assets referenced")
-    for asset in [next((a for a in assets if a.endswith(ext)), None) for ext in (".css", ".js")]:
-        if asset and probe(urljoin(site, asset), "HEAD")[0] != 200:
-            errors.append(f"{urljoin(site, asset)}: missing; the page was built for another base path")
-    # a local build is made for the custom domain: its links point there
-    origin = f"https://{pages['cname']}/" if pages.get("cname") and site.startswith("http://") else site
-    og = re.search(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', page)
-    if not og:
-        errors.append(f"{site}: no og:image")
-    elif not og.group(1).startswith(origin):
-        errors.append(f"og:image {og.group(1)} is outside {origin}; SITE_URL was wrong, rebuild the site")
-    else:
-        status, kind, _, _ = probe(urljoin(site, og.group(1)[len(origin):]), "HEAD")
-        if status != 200 or not kind.startswith("image/"):
-            errors.append(f"{og.group(1)}: HTTP {status} {kind}, want an image")
-    for path in ("icon.svg", catalog.PAGE_CSS, "modules.yml"):
+    if f'href="/{hub.ASSETS}/style.css"' not in page:
+        errors.append(f"{site}: no /{hub.ASSETS}/style.css referenced; not the page of bin/hub.py")
+    for path in (f"{hub.ASSETS}/style.css", "icon.svg", catalog.PAGE_CSS, "modules.yml"):
         if probe(urljoin(site, path), "HEAD")[0] != 200:
             errors.append(f"{urljoin(site, path)}: missing")
-    errors += card_errors(page, items, site)
+    errors += row_errors(page, models, site) + version_errors(page, models, site)
     status, _, _, text = probe(urljoin(site, f"{missing}/"))
-    if status != 404 or "/_next/static/" not in text:
+    if status != 404 or f"/{hub.ASSETS}/style.css" not in text:
         errors.append(f"{site}{missing}/: HTTP {status}, want the site's own 404")
     # from outside only: the custom domain, Enforce HTTPS and the default domain
     if pages.get("cname") and pages.get("https_enforced") and site == f"https://{pages['cname']}/":
@@ -159,19 +166,30 @@ def smoke_once(site, items, pages, missing="vanity-smoke-missing-page"):
     return errors
 
 
+def expected(root):
+    """(entries, models) of this checkout, as bin/hub.py builds them."""
+    entries, problems = catalog.load(root)
+    if problems:
+        raise ValueError("\n".join(problems))
+    log = hub.Log()
+    cards = hub.read_cards(Path(root) / "cards", entries, log)
+    models = hub.model(entries, cards, hub.read_history(Path(root) / "history", entries, cards, log), log,
+                       hub.read_revoked(Path(root) / "revoked", entries, log))
+    return entries, models
+
+
 def smoke(site, retries=0, root=ROOT):
     site = site.rstrip("/") + "/"
-    entries, problems = catalog.load(root)
-    cards, more = catalog.read_cards(root)
-    if problems or more:
-        return problems + more
-    items = catalog.all_items(catalog.site_data(root, entries, cards))
+    try:
+        entries, models = expected(root)
+    except ValueError as error:
+        return str(error).splitlines()
     pages, _ = settings(root)
     # a path no entry publishes, nor a parent of one
     missing = verify.probe({e["module"]: e for e in entries})[len(catalog.HOST) + 1:]
     errors = []
     for attempt in range(retries + 1):
-        errors = smoke_once(site, items, pages, missing)
+        errors = smoke_once(site, models, pages, missing)
         if not errors or attempt == retries:
             break
         print(f"Attempt {attempt + 1}/{retries + 1}: {len(errors)} problems; retrying in 15s", file=sys.stderr)
@@ -179,12 +197,57 @@ def smoke(site, retries=0, root=ROOT):
     return errors
 
 
+def workflows(source=None):
+    """The workflows of the repository: a saved API answer, or gh."""
+    raw = Path(source).read_text(encoding="utf-8") if source else gh(
+        "api", f"repos/{REPOSITORY}/actions/workflows", "--paginate", "--slurp")
+    data = json.loads(raw)
+    pages = data if isinstance(data, list) else [data]
+    return [w for page in pages for w in page["workflows"]]
+
+
+def pinning(declared, actual):
+    """(status, message): actions.sha_pinning_required on GitHub against
+    settings.json. The owner turns it on once main is pinned."""
+    want = declared.get("sha_pinning_required")
+    if want is None:
+        return "ok", "settings.json declares no SHA pinning of actions"
+    have = actual.get("sha_pinning_required")
+    if bool(have) == want:
+        return "ok", f"SHA pinning of actions is {'required' if want else 'not required'}, as declared"
+    return "fail", (f"SHA pinning of actions is {'required' if have else 'not required'}, {SETTINGS} wants "
+                    f"{'it' if want else 'none'}: gh api -X PUT repos/{REPOSITORY}/actions/permissions "
+                    f"-F enabled=true -f allowed_actions={actual.get('allowed_actions') or 'all'} "
+                    f"-F sha_pinning_required={str(want).lower()}")
+
+
+def pinning_check(root=ROOT, read=None):
+    """(status, message) of `pinning`: "warn" only when the token may not read
+    the permissions of actions (HTTP 403, as with the workflow token); any
+    other error fails; otherwise pinning()."""
+    read = read or (lambda: json.loads(gh("api", f"repos/{REPOSITORY}/actions/permissions")))
+    try:
+        actual = read()
+    except RuntimeError as error:
+        if "HTTP 403" in str(error):
+            return "warn", (f"this token may not read the permissions of actions ({error}); "
+                            "run python3 bin/pages.py doctor with the owner's gh")
+        return "fail", f"the permissions of actions are not readable: {error}"
+    except ValueError as error:
+        return "fail", f"the permissions of actions are not readable: {error}"
+    return pinning(actions(root), actual)
+
+
 def doctor(root=ROOT):
     report = []
     want, declared = settings(root)
     try:
-        workflows = json.loads(gh("api", f"repos/{REPOSITORY}/actions/workflows", "--paginate", "--slurp"))
-        for workflow in (w for page in workflows for w in page["workflows"]):
+        report.append(pinning(actions(root), json.loads(gh("api", f"repos/{REPOSITORY}/actions/permissions"))))
+    except (RuntimeError, ValueError) as error:
+        report.append(("fail", f"the permissions of actions are not readable: {error}"))
+    try:
+        found = workflows()
+        for workflow in found:
             if not workflow["path"].startswith(".github/workflows/"):
                 continue
             file = workflow["path"].rsplit("/", 1)[-1]
@@ -211,8 +274,8 @@ def doctor(root=ROOT):
         errors = smoke(site, root=root)
         report += [("fail", f"site: {e}") for e in errors]
         if not errors:
-            report.append(("ok", f"{site} serves the catalog page, its assets, every card at its version, "
-                                 "its 404 and redirects http:// to https://"))
+            report.append(("ok", f"{site} serves the catalog page, its assets, a row per described module, "
+                                 "at the versions of this checkout, its 404 and redirects http:// to https://"))
     return report
 
 
@@ -224,6 +287,7 @@ def main():
     s = sub.add_parser("smoke", help="the deployed site")
     s.add_argument("site", nargs="?")
     s.add_argument("--retries", type=int, default=0)
+    sub.add_parser("pinning", help=f"actions.sha_pinning_required on GitHub against {SETTINGS}")
     sub.add_parser("doctor", help="settings, workflows and the live site")
     args = parser.parse_args()
     want, _ = settings(args.root)
@@ -244,7 +308,13 @@ def main():
         catalog.report(errors)
         if errors:
             raise SystemExit(1)
-        print(f"{site} serves the catalog page and its assets")
+        print(f"{site} serves the catalog page, its assets and the versions of this checkout")
+    elif args.command == "pinning":
+        status, message = pinning_check(args.root)
+        if status == "fail":
+            print(f"::error::{message}")
+            raise SystemExit(1)
+        print(f"::warning::{message}" if status == "warn" else message)
     else:
         report = doctor(args.root)
         for status, message in report:

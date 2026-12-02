@@ -1,35 +1,36 @@
 .DEFAULT_GOAL = compile
 
-# the origin baked into the catalog page (canonical and social links); the
-# delivery passes the one GitHub Pages reports
-SITE_URL ?= https://go.octolab.org/
-
-# the whole site: the catalog page laid over the import pages, verified
-compile: docs
-	@ python3 bin/catalog.py build dist --site docs/dist
+# the whole site from the files of this checkout, without the network: the
+# import pages, the catalog page at / and a page per public module with its
+# neighbours (the records' neighbors) and its versions (history/), verified
+# page by page (bin/hub.py)
+compile:
+	@ python3 bin/hub.py build dist
 .PHONY: compile
 
-# the import pages and modules.yml only: no Node needed, no catalog page
+# the import pages and modules.yml only, without the catalog page
 pages:
 	@ python3 bin/catalog.py build dist
 .PHONY: pages
-
-# the static export of the catalog page in docs/dist (npm ci first: make deps)
-docs:
-	@ cd docs && rm -rf dist && TARGET=static SITE_URL='$(SITE_URL)' npx --no-install next build
-.PHONY: docs
-
-deps:
-	@ cd docs && npm ci --no-audit --no-fund
-.PHONY: deps
 
 list:
 	@ python3 bin/catalog.py manifest
 .PHONY: list
 
+# the check of the hub, CONTRACT §7 of vanity-action, on the working copy
+# (files not yet committed included): the schema with cue
+# v0.18.0, then the bytes with the pinned action (VET overrides the command,
+# e.g. VET='node <vanity-action>/scripts/vet.mjs' to check with a local copy).
+# pinned to the commit of vanity-action v0.2.0
+VET ?= npx --yes github:octomation/vanity-action\#92d3b1149862cb38f8c2bc21eec16b40cc05480e vet
 validate:
 	@ python3 bin/catalog.py check
-	@ python3 bin/catalog.py cards
+	@ set -e; entries=$$(git ls-files --cached --others --exclude-standard 'modules/*.json'); \
+	  [ -n "$$entries" ] || { echo 'no modules/*.json here: not the root of a catalog' >&2; exit 1; }; \
+	  cards=$$(git ls-files --cached --others --exclude-standard 'cards/*/index.json' | python3 bin/hub.py pinned); \
+	  versions=$$(git ls-files --cached --others --exclude-standard 'history/*.json' 'revoked/*.json'); \
+	  cue vet -c schema/vanity.cue --with-context -l '"files"' -l filename $$entries $$cards $$versions && echo 'cue: OK'
+	@ $(VET) .
 .PHONY: validate
 
 verify:

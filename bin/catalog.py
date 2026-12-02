@@ -7,14 +7,11 @@ Commands:
             publisher wrote (see README, "Security model").
   manifest  print the manifest (modules.yml) built from the entries; the site
             publishes it next to the pages.
-  build     render the site: a page per package and per directory up to its
-            module root, for the go command and for people, and modules.yml;
-            with --site, lay the catalog page (the static export of docs/)
-            over /; check it with bin/verify.py and only then replace DIR.
-  cards     check docs/catalog.json, the hand-written cards of the catalog
-            page, against the entries; warn about public modules without one.
-  site      print what the catalog page shows as JSON: entries, cards and
-            the release history from the catalog tags; docs/ reads it.
+  build     render the import pages alone: a page per package and per
+            directory up to its module root, for the go command and for
+            people, and modules.yml; check them with bin/verify.py and only
+            then replace DIR. The site with the catalog page at / is
+            bin/hub.py build, which renders these pages too.
   progress  how many modules publish themselves and which still sit on seeds
             (version null, dumped from the submodules); --summary FILE appends
             it as Markdown, e.g. to $GITHUB_STEP_SUMMARY.
@@ -32,7 +29,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HOST = "go.octolab.org"
@@ -66,11 +62,17 @@ TOPIC = re.compile(r"[a-z0-9][a-z0-9-]{0,49}")
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 ENTRY_PATH = re.compile(r"modules/(.+)\.json")
+# the card of vanity-action v0.2.0 and its picture: cards/<name>/index.json, thumb.png
+CARD_PATH = re.compile(r"cards/([a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)/(index\.json|thumb\.png)")
+# a file of version: history/<name>/<tag>.json, one per version
+HISTORY_PATH = re.compile(r"history/([a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)/"
+                          r"(v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.json")
+OPEN = "modules/<module path>.json, cards/<name>/{index.json,thumb.png} and history/<name>/<tag>.json"
 # files at the root of the site: no page of a module or package may take their
 # place, or the build could not lay them side by side (the catalog page is a
 # static export next to the import pages; a path segment never starts with "_")
 MAX_SEGMENT, MAX_PATH = 100, 400
-RESERVED = ("404", "404.html", "icon.svg", "index.html", "index.txt", "modules.yml", "og.png",
+RESERVED = ("404", "404.html", "icon.svg", "index.html", "index.json", "index.txt", "modules.yml", "og.png",
             "robots.txt", "sitemap.xml")
 SUFFIX = re.compile(r"/v([0-9.]+)$")
 
@@ -315,19 +317,239 @@ def git_show(root, rev, path):
     return result.stdout if result.returncode == 0 else None
 
 
+def card_identity(raw, path):
+    """(repository_id, project.name) of a card's bytes, or a problem. The form of
+    a card is the schema's (CONTRACT §7 of vanity-action); this reads only what
+    ties a card to its repository and its place."""
+    try:
+        value = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None, f"{path}: not JSON"
+    project = value.get("project") if isinstance(value, dict) else None
+    name = project.get("name") if isinstance(project, dict) else None
+    if CARD_PATH.fullmatch(path).group(1) != name:
+        return None, f"{path}: project.name is not {CARD_PATH.fullmatch(path).group(1)}"
+    return (value.get("repository_id"), name), None
+
+
+def admitted():
+    """{name: repository_id} of PUB_VANITY, the owner's admission of publishers,
+    which the gate passes in the environment; {} without it."""
+    try:
+        value = json.loads(os.environ.get("PUB_VANITY") or "{}")
+    except ValueError:
+        return {}
+    return {k: v for k, v in value.items() if isinstance(v, int)} if isinstance(value, dict) else {}
+
+
+def untrusted_card(root, path, transitions):
+    """A card a publisher or describe wrote. It may come and go (describe drops
+    the card of a module that is no longer public); it keeps the repository it
+    describes: describe finds a repository by repository_id, so another id
+    would bring another repository's texts onto this module.
+
+    When PUB_VANITY (the owner's registry) names the card, the card as
+    it is now has the id admitted for the name: that is also the one way to a new id (a
+    repository made again under the same full_name, CONTRACT §5). A name the
+    registry does not hold (a derived card needs no admission) may keep its
+    card, be rewritten or deleted, but gets no new card from a publisher.
+    Without a registry every id the card had, before or after each
+    transition, now, and in its last version in history (a deletion deployed
+    in between included), is one and the same."""
+    errors = []
+    current = Path(root) / path
+    if current.is_symlink():
+        return [f"{path}: a symbolic link"]
+    if not path.endswith("/index.json"):
+        return errors
+    seen = []
+    if current.is_file():
+        now, problem = card_identity(current.read_bytes(), path)
+        if problem:
+            errors.append(problem)
+        else:
+            seen.append((now[0], "now"))
+    for commit, changed in transitions:
+        if changed != path:
+            continue
+        where = f"{path} in {commit[:12]}"
+        after, before = git_show(root, commit, path), git_show(root, f"{commit}^", path)
+        if after is not None:
+            now, problem = card_identity(after, path)
+            if problem:
+                errors.append(f"{where}: {problem.split(': ', 1)[1]}")
+                continue
+            seen.append((now[0], commit[:12]))
+        if before is not None:
+            then, problem = card_identity(before, path)
+            if problem:
+                if after is not None:
+                    errors.append(f"{where}: the card before it is invalid; a maintainer must change it")
+                continue
+            seen.append((then[0], f"{commit[:12]}^"))
+    name = CARD_PATH.fullmatch(path).group(1)
+    gate = admitted()
+    # where the card comes from before these transitions: its last version in
+    # history, also when a deployed commit deleted it since
+    created = [c for c, ch in transitions if ch == path and git_show(root, f"{c}^", path) is None]
+    earlier = None
+    for commit in created:
+        found = last_version(root, f"{commit}^", path)
+        if found is not None:
+            earlier = (found, f"before {commit[:12]}")
+    if name in gate:
+        # the one change of id there is (CONTRACT §5): the repository was made
+        # again under the same full_name and the owner moved PUB_VANITY to it.
+        # Only the card as it is now: a commit in the range may still hold the
+        # old id (describe wrote it before the owner moved the registry)
+        written = [(i, w) for i, w in seen if w == "now"]
+        if any(i != gate[name] for i, _ in written):
+            errors.append(f"{path}: repository_id is not {gate[name]}, the one PUB_VANITY admits for {name}")
+    elif gate and created and earlier is None:
+        # publish writes a card only for an admitted name, describe only from
+        # a card it has or from the registry: a new card outside it is no one's
+        errors.append(f"{path}: a new card of a name PUB_VANITY does not admit")
+    else:
+        if earlier is not None and earlier[0] is not None:
+            seen.append(earlier)
+        if len({str(i) for i, _ in seen}) > 1:
+            errors.append(f"{path}: a publisher may not change repository_id "
+                          f"({', '.join(sorted({str(i) for i, _ in seen}))} in {', '.join(w for _, w in seen)}); "
+                          "a maintainer writes the card with the new id, or the owner admits it in PUB_VANITY")
+    return errors
+
+
+def last_version(root, rev, path):
+    """The repository_id of the last version of a card at rev or before it
+    (None for a card that never was), read past a deletion: a card deleted
+    and deployed keeps its identity for the publishers."""
+    log = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%H", rev, "--", path],
+                         capture_output=True, text=True)
+    commit = log.stdout.strip() if log.returncode == 0 else ""
+    if not COMMIT.fullmatch(commit):
+        return None
+    raw = git_show(root, commit, path)
+    if raw is None:  # deleted in that commit: the version before it
+        raw = git_show(root, f"{commit}^", path)
+    if raw is None:
+        return None
+    identity, problem = card_identity(raw, path)
+    return identity[0] if identity else None
+
+
+def untrusted_history(root, path, transitions):
+    """A file of version a publisher wrote: it names its own tag and
+    the repository of the record: the id PUB_VANITY admits for the name, or
+    without it the id of the card as it is now.
+
+    It stays, with one exception: a module that is no longer public loses its
+    card, and the schema holds every file of version to a card, so its
+    history goes with it. A publisher may delete a file of version only when
+    the entry of the name is now private, the name has no card now, and the
+    file deleted was of the same repository (the id PUB_VANITY admits, or
+    the card's before the commit). Revocation of a public module is a push of
+    the maintainer."""
+    name, tag = HISTORY_PATH.fullmatch(path).groups()
+    current = Path(root) / path
+    if current.is_symlink():
+        return [f"{path}: a symbolic link"]
+    gate = admitted()
+    for commit, changed in transitions:
+        if changed == path and git_show(root, commit, path) is None:
+            problem = gone_private(root, name, commit, git_show(root, f"{commit}^", path), gate)
+            if problem:
+                return [f"{path} in {commit[:12]}: a publisher may not delete a file of version: {problem}"]
+    if not current.is_file():
+        problem = gone_private(root, name, None, None, gate)
+        return [f"{path}: a publisher may not delete a file of version: {problem}"] if problem else []
+    try:
+        value = json.loads(current.read_bytes())
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return [f"{path}: not JSON"]
+    if not isinstance(value, dict) or value.get("tag") != tag:
+        return [f"{path}: tag is not {tag}"]
+    if name in gate:
+        want, whose = gate[name], "the one PUB_VANITY admits"
+    else:
+        card = Path(root) / "cards" / name / "index.json"
+        identity, problem = card_identity(card.read_bytes(), f"cards/{name}/index.json") if card.is_file() else (None, "none")
+        if problem:
+            return [f"{path}: no valid record cards/{name}/index.json to hold it to"]
+        want, whose = identity[0], "the record's"
+    if value.get("repository_id") != want:
+        return [f"{path}: repository_id is not {want}, {whose} for {name}"]
+    return []
+
+
+def gone_private(root, name, commit, before, gate):
+    """Why the history of name may not go, or None: in the state the deletion
+    left (commit, or the checkout as it is now when commit is None) the entry
+    of the name is private and the name has no card, and the file deleted in
+    commit (its bytes before) was of the repository of the name. Each
+    deletion is judged in its own commit: a module may go private and come
+    back public between two deployments."""
+    entries, _ = load(root)
+    entry = next((e for e in entries if e["name"] == name), None)
+    if entry is None:
+        return "no entry of the name"
+    card = f"cards/{name}/index.json"
+    if commit is None:
+        visibility, has_card = entry["visibility"], (Path(root) / card).exists()
+    else:
+        raw = git_show(root, commit, entry_path(entry["module"]))
+        try:
+            then = json.loads(raw) if raw is not None else None
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            then = None
+        if not isinstance(then, dict) or then.get("name") != name:
+            return f"no entry of the name in {commit[:12]}"
+        visibility, has_card = then.get("visibility"), git_show(root, commit, card) is not None
+    if visibility == "public":
+        return "the module is public (revocation is the maintainer's)"
+    if has_card:
+        return f"{card} is still there"
+    if commit is None:
+        return None
+    try:
+        old = json.loads(before) if before is not None else None
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        old = None
+    if not isinstance(old, dict):
+        return "the file before it is not a file of version"
+    if name in gate:
+        want = gate[name]
+    else:
+        card = git_show(root, f"{commit}^", f"cards/{name}/index.json")
+        identity, problem = card_identity(card, f"cards/{name}/index.json") if card is not None else (None, "none")
+        if problem:
+            return f"no card cards/{name}/index.json before {commit[:12]} to hold it to"
+        want = identity[0]
+    if old.get("repository_id") != want:
+        return f"it was of repository {old.get('repository_id')}, not {want}"
+    return None
+
+
 def untrusted(root, paths=(), transitions=()):
     """Rules for what a publisher (any push not by the maintainer) wrote.
 
     paths: the paths whose last writer since the last deployment is a
-    publisher; each must be an entry that exists now. transitions: (commit,
-    path) for every path such a commit changed; the entry must survive the
-    commit and keep the repository and name it had in the commit's parent.
+    publisher; each must be an entry that
+    exists now, or a card or its picture. transitions: (commit, path) for every
+    path such a commit changed; the entry must survive the commit and keep the
+    repository and name it had in the commit's parent; a card keeps its
+    repository_id.
     """
     root = Path(root)
     errors = []
     for path in paths:
+        if CARD_PATH.fullmatch(path):
+            errors += untrusted_card(root, path, transitions)
+            continue
+        if HISTORY_PATH.fullmatch(path):
+            errors += untrusted_history(root, path, transitions)
+            continue
         if not ENTRY_PATH.fullmatch(path):
-            errors.append(f"{path}: a publisher may change modules/<module path>.json only")
+            errors.append(f"{path}: a publisher may change {OPEN} only")
             continue
         current = root / path
         if current.is_symlink() or not current.is_file():
@@ -339,8 +561,16 @@ def untrusted(root, paths=(), transitions=()):
         if not COMMIT.fullmatch(commit):
             errors.append(f"{where}: not a commit")
             continue
+        if CARD_PATH.fullmatch(path):
+            if path not in paths:  # judged with the paths above
+                errors += untrusted_card(root, path, [(commit, path)])
+            continue
+        if HISTORY_PATH.fullmatch(path):
+            if path not in paths and git_show(root, commit, path) is None:
+                errors.append(f"{where}: a publisher may not delete a file of version")
+            continue
         if not ENTRY_PATH.fullmatch(path):
-            errors.append(f"{where}: a publisher may change modules/<module path>.json only")
+            errors.append(f"{where}: a publisher may change {OPEN} only")
             continue
         after = git_show(root, commit, path)
         if after is None:
@@ -394,164 +624,13 @@ def manifest(entries):
     return "".join(out)
 
 
-# --- the cards: what a person reads, written by hand ---------------------------
-#
-# docs/catalog.json is the maintainer's: publishers can write modules/ only.
-# Nothing a publisher writes can fail the site: a public module without a card
-# is listed from its entry alone, and a card of a module that became private is
-# set aside. Errors are the maintainer's own mistakes in docs/catalog.json.
+# --- what a module page shows of an entry ----------------------------------------
 
-CARDS = "docs/catalog.json"
-GROUP_KEYS = ("id", "eyebrow", "title", "lead")
-CARD_REQUIRED = ("module", "group", "kind", "emoji", "title", "tagline", "summary")
-CARD_OPTIONAL = ("site", "releaseNotes", "install")
-KINDS = ("tool", "library", "template", "service")
 # anchors of the page's own sections; a module named like one is anchored at its path
 SECTIONS = ("top", "how", "unlisted", "private", "notes")
 # ids the page's own parts take: a heading of a section, the resolver of the hero
 ID_SUFFIXES, ID_PREFIXES = ("-title",), ("resolver-",)
-HTTPS_URL = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+/[^\s\"'<>]*")
 DOCS_URL = "https://pkg.go.dev/"
-
-
-def read_cards(root):
-    """docs/catalog.json, and the problems of its form."""
-    path = Path(root) / CARDS
-    empty = {"groups": [], "items": []}
-    if not path.is_file():
-        return empty, [f"{CARDS} is missing"]
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, ValueError) as error:
-        return empty, [f"{CARDS}: not JSON: {error}"]
-    if not isinstance(data, dict) or set(data) != {"groups", "items"} or not all(
-            isinstance(data[k], list) for k in ("groups", "items")):
-        return empty, [f"{CARDS}: must be an object with the lists groups and items"]
-    errors = []
-    groups = []
-    for group in data["groups"]:
-        where = f"{CARDS}: group {group.get('id', '?') if isinstance(group, dict) else '?'}"
-        if not isinstance(group, dict) or set(group) != set(GROUP_KEYS):
-            errors.append(f"{where}: must have exactly {', '.join(GROUP_KEYS)}")
-            continue
-        if not all(isinstance(group[k], str) and group[k].strip() for k in GROUP_KEYS):
-            errors.append(f"{where}: {', '.join(GROUP_KEYS)} must be non-empty strings")
-            continue
-        if not re.fullmatch(r"[a-z]+", group["id"]) or group["id"] in SECTIONS:
-            errors.append(f"{where}: id must be lowercase letters and not one of {', '.join(SECTIONS)}")
-            continue
-        if any(g["id"] == group["id"] for g in groups):
-            errors.append(f"{where}: listed twice")
-            continue
-        groups.append(group)
-    items = []
-    for card in data["items"]:
-        where = f"{CARDS}: {card.get('module', '?') if isinstance(card, dict) else '?'}"
-        if not isinstance(card, dict):
-            errors.append(f"{where}: a card is an object")
-            continue
-        unknown = set(card) - set(CARD_REQUIRED) - set(CARD_OPTIONAL)
-        missing = [k for k in CARD_REQUIRED if not (isinstance(card.get(k), str) and card[k].strip())]
-        if unknown or missing:
-            errors.append(f"{where}: " + "; ".join(
-                ([f"unknown {', '.join(sorted(unknown))}"] if unknown else [])
-                + ([f"{', '.join(missing)} required"] if missing else [])))
-            continue
-        problems = []
-        if card["kind"] not in KINDS:
-            problems.append(f"kind must be one of {', '.join(KINDS)}")
-        if card["group"] not in {g["id"] for g in groups}:
-            problems.append(f"group {card['group']} is not in groups")
-        for key in ("site", "releaseNotes"):
-            if key in card and not full(HTTPS_URL, card[key]):
-                problems.append(f"{key} must be an https:// URL with a path, e.g. https://example.org/")
-        if "releaseNotes" in card and "{version}" not in card["releaseNotes"]:
-            problems.append("releaseNotes must hold {version}, the published version without v")
-        if "install" in card and not (isinstance(card["install"], str) and card["install"].strip()
-                                      and "\n" not in card["install"]):
-            problems.append("install must be one command on one line")
-        if any(c["module"] == card["module"] for c in items):
-            problems.append("listed twice")
-        if problems:
-            errors.extend(f"{where}: {p}" for p in problems)
-            continue
-        items.append(card)
-    return {"groups": groups, "items": items}, errors
-
-
-def check_cards(entries, cards):
-    """(errors, warnings) of the cards against the entries.
-
-    Errors: a card of a module the catalog does not have (only a maintainer
-    removes an entry). Warnings: what a publisher can cause and the page copes
-    with: a public module without a card, a card of a private module.
-    """
-    errors, warnings = [], []
-    by_module = {e["module"]: e for e in entries}
-    for card in cards["items"]:
-        e = by_module.get(card["module"])
-        if e is None:
-            errors.append(f"{CARDS}: {card['module']} has no entry in modules/; remove the card or fix its module")
-        elif e["visibility"] != "public":
-            warnings.append(f"{CARDS}: {card['module']} is {e['visibility']}; the page lists private modules "
-                            "by their path only (#499), so this card is not shown")
-    described = {c["module"] for c in cards["items"]}
-    for e in entries:
-        if e["visibility"] == "public" and e["module"] not in described:
-            warnings.append(f"{e['module']}: no card in {CARDS}; the page lists it under \"Not described yet\" "
-                            "until one is added (AGENTS.md, \"Add a module\")")
-    return errors, warnings
-
-
-def git_out(root, *args):
-    # a ref name may hold any byte: undecodable ones come back as surrogates
-    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                            encoding="utf-8", errors="surrogateescape")
-    return result.stdout if result.returncode == 0 else None
-
-
-def history(root, entries=()):
-    """{name: [(version, YYYY-MM-DD)]} from the catalog tags <name>--vX.Y.Z.
-
-    A tag counts as the README says: on a commit of the checked-out branch whose
-    entry of that name holds that version. Nothing without git or in a shallow
-    clone, whose dates would be those of its boundary; no date in the future.
-    """
-    if (git_out(root, "rev-parse", "--is-shallow-repository") or "").strip() != "false":
-        return {}
-    modules = {e["name"]: e["module"] for e in entries}
-    out = git_out(root, "for-each-ref", "--format=%(refname:strip=2) %(*objectname) %(objectname) "
-                  "%(*committerdate:unix) %(committerdate:unix)", "refs/tags/") or ""
-    now = time.time()
-    found = {}
-    # one record per LF; a tag is a publisher's too: skip what is not a catalog tag
-    for line in out.split("\n"):
-        fields = line.split(" ")
-        if len(fields) < 3 or not fields[0].isascii() or not fields[0].isprintable():
-            continue
-        tag, *rest = fields
-        name, sep, version = tag.rpartition("--")
-        if not sep or not full(VERSION, version) or name not in modules:
-            continue
-        commit = next((r for r in rest if full(COMMIT, r)), None)
-        stamp = next((int(r) for r in rest if r.isdigit()), None)
-        if commit is None or subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "HEAD"],
-                                            capture_output=True).returncode:
-            continue
-        path = entry_path(modules[name])
-        recorded = git_show(root, commit, path)
-        # an entry of history is a publisher's: anything but a valid one is no release
-        try:
-            value, problems = parse(recorded, path) if recorded is not None else (None, ["missing"])
-        except (RecursionError, ValueError, TypeError):
-            continue
-        if problems or value["version"] != version:
-            continue
-        day = time.strftime("%Y-%m-%d", time.gmtime(stamp)) if stamp is not None and stamp <= now else None
-        found.setdefault(name, []).append((version, day))
-    for name in found:
-        found[name].sort(key=lambda r: tuple(int(x) for x in r[0][1:].split(".")))
-    return found
 
 
 def page_url(package):
@@ -614,48 +693,6 @@ def describe(e, card, tags, groups=()):
         "command": command(e, card),
     }
     return item
-
-
-def site_data(root, entries, cards):
-    """What the catalog page shows, as one JSON-able object (catalog.py site)."""
-    tags = history(root, entries)
-    cards_by_module = {c["module"]: c for c in cards["items"]}
-    group_ids = [g["id"] for g in cards["groups"]]
-    items = {e["module"]: describe(e, cards_by_module.get(e["module"]), tags, group_ids) for e in entries}
-    groups = []
-    for group in cards["groups"]:
-        members = [items[c["module"]] for c in cards["items"]
-                   if c["group"] == group["id"] and c["module"] in items and items[c["module"]]["described"]]
-        groups.append({**group, "items": members})
-    # only a card lists the packages of its module: the rest of the page needs
-    # none, and the data stays small whatever the entries hold
-    for item in items.values():
-        if not item["described"]:
-            item["packages"] = item["packages"][:1]
-    unlisted = [i for i in items.values() if i["visibility"] == "public" and not i["described"]]
-    private = [i for i in items.values() if i["visibility"] != "public"]
-    # the hero names the last release: a public module's only (#499)
-    released = [i for i in items.values() if i["published"] and i["visibility"] == "public"]
-    latest = max(released, key=lambda i: (i["published"], i["module"]), default=None)
-    root_item = items.get(HOST)
-    return {
-        "host": HOST,
-        "root": root_item,
-        "groups": groups,
-        "unlisted": unlisted,
-        "private": private,
-        "latest": latest and {k: latest[k] for k in ("module", "name", "title", "anchor", "version", "published",
-                                                      "releaseNotes")},
-        "updated": latest["published"] if latest else None,
-        "counts": {
-            "modules": len(entries),
-            "packages": sum(len(e["packages"]) for e in entries),
-            "public": sum(1 for e in entries if e["visibility"] == "public"),
-            "private": len(private),
-            "released": sum(1 for e in entries if e["version"]),
-            "releases": sum(len(v) for v in tags.values()),
-        },
-    }
 
 
 # --- the pages: one per package, for the go command and for people ----------
@@ -836,7 +873,7 @@ def pages(entries, items=None):
 
     A page per published package and per directory between a package and the
     root of its module, so that every prefix of an import path resolves. S5
-    keeps the pages of two entries apart. items: the modules as site_data()
+    keeps the pages of two entries apart. items: the modules as bin/hub.py
     describes them; without them, every module is shown from its entry alone.
     """
     items = items or {}
@@ -866,93 +903,21 @@ def render(entries, directory, items=None):
     return count
 
 
-# Next.js writes these next to the page; Pages answers a missing path with
-# 404.html, and 404/ would read as an import page of go.octolab.org/404
-SITE_DROPPED = ("404", "index.html")
-
-
-def compose(entries, work, site):
-    """Lay the catalog page (a static export in site/) over the import pages in work.
-
-    The root module's page becomes the catalog: its own discovery tags are put
-    first in the head of the exported index.html. Every other file of the export
-    is copied as it is, and none of them may take the place of an import page
-    or of modules.yml.
-    """
-    site = Path(site)
-    index = site / "index.html"
-    if not index.is_file():
-        raise ValueError(f"{site} has no index.html; build the catalog page first: ./Taskfile docs build")
-    root = next((e for e in entries if e["module"] == HOST), None)
-    page = index.read_text(encoding="utf-8")
-    head = re.search(r"<head(\s[^>]*)?>", page)
-    if root is None or head is None:
-        raise ValueError(f"{index}: no <head> to put the discovery tags of {HOST} in")
-    taken = {page_file(work, p).relative_to(work).as_posix() for e in entries for p in rendered(e)}
-    taken.update(("modules.yml", PAGE_CSS))
-    for item in sorted(site.rglob("*")):
-        rel = item.relative_to(site).as_posix()
-        if item.is_symlink():
-            raise ValueError(f"{site}/{rel}: symbolic links are not allowed in the site")
-        if rel.split("/")[0] in SITE_DROPPED or item.is_dir():
-            continue
-        if rel in taken:
-            raise ValueError(f"{site}/{rel} would replace the import page or manifest at /{rel}")
-        target = work / rel
-        if target.is_dir() or any(parent.is_file() for parent in target.parents if parent != work):
-            raise ValueError(f"{site}/{rel} collides with an import page at /{rel}; "
-                             f"add {rel.split('/')[0]} to RESERVED in bin/catalog.py")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(item, target)
-    # no text between the tags: React hydrates the head and would see it
-    page = page[:head.end()] + discovery(root).replace("\n", "") + page[head.end():]
-    page_file(work, HOST).write_text(page, encoding="utf-8")
-
-
-def build(entries, directory, root=None, site=None):
-    """Render the site next to directory, verify it, then put it in its place.
-
-    root: the catalog checkout with docs/catalog.json (cards); site: a static
-    export of the catalog page that becomes the page of the root module.
-    """
+def build(entries, directory):
+    """Render the import pages next to directory, verify them, then put them in place."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import verify  # the independent check of the pages; it imports this file
 
-    items = None
-    if root is not None:
-        cards, errors = read_cards(root)
-        problems, warnings = check_cards(entries, cards)
-        errors += problems
-        if errors:
-            raise ValueError("\n".join(errors))
-        report(warnings, warning=True)
-        items = {i["module"]: i for i in all_items(site_data(root, entries, cards))}
     target = Path(directory).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".dist.", dir=target.parent))
     try:
-        print(f"Rendered {render(entries, work, items)} pages of {len(entries)} modules")
-        if site is not None:
-            compose(entries, work, site)
-            print(f"Laid the catalog page of {site} over /")
-        verify.local(work, {e["module"]: e for e in entries}, catalog_page=site is not None)
+        print(f"Rendered {render(entries, work)} pages of {len(entries)} modules")
+        verify.local(work, {e["module"]: e for e in entries})
         shutil.rmtree(target, ignore_errors=True)
         work.rename(target)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-
-
-def all_items(data):
-    """Every module of site_data(), once."""
-    seen = {}
-    for group in data["groups"]:
-        for i in group["items"]:
-            seen[i["module"]] = i
-    for i in data["unlisted"] + data["private"]:
-        seen[i["module"]] = i
-    if data["root"]:
-        seen.setdefault(data["root"]["module"], data["root"])
-    return list(seen.values())
 
 
 def progress(entries):
@@ -1002,12 +967,8 @@ def main():
     c.add_argument("--transitions-from", type=Path, metavar="FILE",
                    help="read <commit> TAB <path> lines: what each publisher commit changed")
     sub.add_parser("manifest", help="print modules.yml built from the entries")
-    b = sub.add_parser("build", help="render and verify the site, then replace DIR with it")
+    b = sub.add_parser("build", help="render and verify the import pages, then replace DIR with them")
     b.add_argument("directory", type=Path, metavar="DIR")
-    b.add_argument("--site", type=Path, metavar="EXPORT",
-                   help="the static export of the catalog page (docs/dist) to lay over /")
-    sub.add_parser("cards", help=f"check {CARDS} against the entries; warn about modules without a card")
-    sub.add_parser("site", help="print what the catalog page shows, as JSON (docs/catalog.mjs reads it)")
     pr = sub.add_parser("progress", help="how many modules publish themselves, which are still seeds")
     pr.add_argument("--summary", type=Path, metavar="FILE",
                     help="also append it as Markdown to FILE, e.g. $GITHUB_STEP_SUMMARY")
@@ -1025,31 +986,18 @@ def main():
                 f.write(progress_summary(entries))
         return
 
-    if args.command in ("manifest", "build", "cards", "site"):
+    if args.command in ("manifest", "build"):
         entries, errors = load(args.root)
         errors += invariants(entries)
-        if args.command in ("cards", "site"):
-            cards, problems = read_cards(args.root)
-            errors += problems
-            problems, warnings = check_cards(entries, cards) if not errors else ([], [])
-            errors += problems
         if errors:
             report(errors)
             raise SystemExit(1)
         if args.command == "build":
             try:
-                build(entries, args.directory, args.root, args.site)
+                build(entries, args.directory)
             except ValueError as error:
                 report(str(error).splitlines())
                 raise SystemExit(1)
-        elif args.command == "cards":
-            report(warnings, warning=True)
-            described = sum(1 for c in cards["items"] if c["module"] in {e["module"] for e in entries})
-            print(f"Checked {len(cards['items'])} cards in {len(cards['groups'])} groups: "
-                  f"{described} of {len(entries)} modules described, {len(warnings)} warnings")
-        elif args.command == "site":
-            json.dump(site_data(args.root, entries, cards), sys.stdout, indent=1, ensure_ascii=False)
-            sys.stdout.write("\n")
         else:
             sys.stdout.write(manifest(entries))
         return

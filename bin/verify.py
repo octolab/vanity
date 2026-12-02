@@ -142,7 +142,7 @@ def entries(root):
 
 def local(directory, modules, catalog_page=False):
     """Check a build in directory. catalog_page: / is the catalog page laid over the
-    root module's import page, with files of its own under _next/ and the like."""
+    root module's import page, with files of its own under _hub/ and the like."""
     published = {e["module"] + p for e in modules.values() for p in e["packages"]}
     rendered = pages_of(modules)
     allowed = set(rendered)
@@ -257,8 +257,8 @@ def main():
     if args.attempts < 1 or args.delay < 0:
         parser.error("--attempts must be at least 1 and --delay not negative")
     if not args.url:
-        # a build with the catalog page laid over / (bin/catalog.py build --site)
-        local(args.directory, entries(args.root), catalog_page=(args.directory / "_next").is_dir())
+        # a build with the catalog page at / (bin/hub.py build): its assets live in _hub/
+        local(args.directory, entries(args.root), catalog_page=(args.directory / "_hub").is_dir())
         return
     if not args.url.startswith("https://"):
         parser.error("--url must use HTTPS")

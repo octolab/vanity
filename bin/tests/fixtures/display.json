@@ -1,0 +1,1429 @@
+{
+  "rule": "The display rules: rules 1\u20133 hide a record, rule 4 gives its state; \"what's new\", \"release note\" and \"GitHub release\" come only from the record itself and its field neighbors.",
+  "function": "conformance.display(record)",
+  "input": "record is a record of a channel or the core block; only the fields the rules look at are kept here. A record of an older schema does not carry all fields of the core: a missing field reads as null. The catalog takes the neighbors only from neighbors of its own record; the input has no chronology index.",
+  "expected": "description.hidden_by holds the numbers of the rules 1\u20133 that fired; reason, like source of whats_new, notes_link and release_link, is a free label of the reference implementation. state is rule 4. whats_new is \"what's new\": the slogan of the record, else neighbors.changelog.slogan. notes_link is \"release note\": neighbors.changelog.url, only when neighbors.changelog is present. release_link is \"GitHub release\": links.release of the record. The three blocks do not depend on each other.",
+  "cases": [
+    {
+      "name": "description-shown",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The description is not equal to about, there is a title, not a fork: shown. There is no chronology index: \"what's new\" is the slogan of the record, the link is the release of the record."
+    },
+    {
+      "name": "no-description",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": null,
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The record has no description: nothing to show, the list of rules is empty."
+    },
+    {
+      "name": "rule-1-example-of-the-specification",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "dead simple harness \u2014 for Claude Code, and Codex",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 1,
+              "reason": "equal-to-about"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The example from the text of rule 1: case, dash, comma and period are not part of the comparison."
+    },
+    {
+      "name": "rule-1-about-is-null",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": null,
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "When about is null, rule 1 does not fire."
+    },
+    {
+      "name": "rule-1-symbols-do-not-count",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Fast & small \ud83d\ude80",
+            "description": "fast, small",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 1,
+              "reason": "equal-to-about"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The emoji (category So), the ampersand and the spaces are removed: fastsmall is left on both sides."
+    },
+    {
+      "name": "rule-1-digits-count",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Tool for HTTP/2.",
+            "description": "Tool for HTTP/3.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "Tool for HTTP/3.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "Digits are part of the comparison: the strings differ."
+    },
+    {
+      "name": "rule-1-superscript-is-a-digit",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Area in m\u00b2 units.",
+            "description": "area in m2 units",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "area in m2 units",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The character U+00B2 is in category No, so it is a digit by the definitions, and it is not equal to the digit 2: the strings differ."
+    },
+    {
+      "name": "rule-1-simple-lowercase-final-sigma",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "\u039f\u0394\u039f\u03a3: maps for the road.",
+            "description": "\u03bf\u03b4\u03bf\u03c2 \u2014 maps for the road",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "\u03bf\u03b4\u03bf\u03c2 \u2014 maps for the road",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "Lower case is the simple mapping by code points: capital sigma U+03A3 gives U+03C3, and the description has final sigma U+03C2. The strings are not equal, the description is shown. A full mapping of the string (toLowerCase, str.lower) would give final sigma and hide the description."
+    },
+    {
+      "name": "rule-1-simple-lowercase-dotted-i",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "\u0130stanbul guide",
+            "description": "istanbul guide.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 1,
+              "reason": "equal-to-about"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The simple mapping of U+0130 is U+0069: the strings are equal."
+    },
+    {
+      "name": "rule-2-untouched-copy-of-a-template",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": null,
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 2,
+              "reason": "untouched-template-copy"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "No title, and the kind is not template: an untouched copy of a template."
+    },
+    {
+      "name": "rule-2-kind-is-null",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": null,
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": null,
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 2,
+              "reason": "untouched-template-copy"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "Kind null is not template either."
+    },
+    {
+      "name": "rule-2-the-template-itself",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": null,
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "template",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "Rule 2 does not fire for the template itself."
+    },
+    {
+      "name": "rule-3-fork",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": true,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 3,
+              "reason": "fork"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The README of a fork describes the upstream."
+    },
+    {
+      "name": "several-rules",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": null,
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "Dead simple harness for Claude Code and Codex.",
+            "kind": null,
+            "fork": true,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": [
+            {
+              "rule": 1,
+              "reason": "equal-to-about"
+            },
+            {
+              "rule": 2,
+              "reason": "untouched-template-copy"
+            },
+            {
+              "rule": 3,
+              "reason": "fork"
+            }
+          ]
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The rules are independent: all rules that fired are named."
+    },
+    {
+      "name": "rule-4-archived-flag",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": true,
+            "status": "legacy"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "archived",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The archive flag takes precedence over the status."
+    },
+    {
+      "name": "rule-4-status",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "experimental"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "experimental",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      }
+    },
+    {
+      "name": "rule-4-status-null",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": null
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "A null status shows as active."
+    },
+    {
+      "name": "rule-5-own-slogan-wins",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": "First light",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "changelog": {
+              "url": "https://x.octolab.org/changelog/v1.0.0/",
+              "slogan": "The first release"
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "First light",
+          "source": "record"
+        },
+        "notes_link": {
+          "url": "https://x.octolab.org/changelog/v1.0.0/",
+          "source": "neighbors.changelog.url"
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The slogan of the record is not null: the slogan of neighbors.changelog is not taken. The release note is neighbors.changelog.url, the GitHub release is links.release of the record: two different blocks."
+    },
+    {
+      "name": "rule-5-slogan-of-the-neighbor",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "changelog": {
+              "url": "https://x.octolab.org/changelog/v1.0.0/",
+              "slogan": "The first release"
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "The first release",
+          "source": "neighbors.changelog.slogan"
+        },
+        "notes_link": {
+          "url": "https://x.octolab.org/changelog/v1.0.0/",
+          "source": "neighbors.changelog.url"
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The record has no slogan: \"what's new\" is neighbors.changelog.slogan."
+    },
+    {
+      "name": "rule-5-no-neighbors",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The record has no neighbors: no fallback slogan and no release note. The catalog does not read the chronology index, even if it has a row of this tag. The GitHub release comes from the record."
+    },
+    {
+      "name": "rule-5-other-neighbors-only",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "brew": {
+              "url": "https://brew.octolab.org/x/",
+              "install": [
+                {
+                  "id": "brew",
+                  "command": "brew install octolab/tap/x"
+                }
+              ],
+              "service": false
+            },
+            "install": {
+              "url": "https://install.octolab.org/x/",
+              "install": [
+                {
+                  "id": "curl",
+                  "command": "curl -fsSL https://install.octolab.org/x/install.sh | sh"
+                }
+              ],
+              "since": "v0.9.0"
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "neighbors is present, but without changelog: the neighbors brew and install do not affect \"what's new\" or the note."
+    },
+    {
+      "name": "rule-5-changelog-without-url",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "changelog": {
+              "repository_id": 1,
+              "repository": "octolab/x",
+              "tag": "v1.0.0",
+              "published_at": "2026-12-01T10:00:00Z",
+              "slogan": "The first release",
+              "links": {
+                "release": "https://github.com/octolab/x/releases/tag/v1.0.0",
+                "notes": "https://x.octolab.org/changelog/v1.0.0/"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "neighbors.changelog holds a row of the chronology index, not a neighbor link: it has no url. A link without url is dropped whole: no note and no fallback slogan."
+    },
+    {
+      "name": "rule-6-note-without-news",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "changelog": {
+              "url": "https://x.octolab.org/changelog/v1.0.0/"
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": "https://x.octolab.org/changelog/v1.0.0/",
+          "source": "neighbors.changelog.url"
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "The changelog link has no slogan, and the record has no slogan: there is no \"what's new\" block, but there is a release note: it does not depend on the block."
+    },
+    {
+      "name": "rule-6-note-without-release",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": null
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          },
+          "neighbors": {
+            "changelog": {
+              "url": "https://x.octolab.org/changelog/v1.0.0/",
+              "slogan": "The first release"
+            }
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": true,
+          "value": "The first release",
+          "source": "neighbors.changelog.slogan"
+        },
+        "notes_link": {
+          "url": "https://x.octolab.org/changelog/v1.0.0/",
+          "source": "neighbors.changelog.url"
+        },
+        "release_link": {
+          "url": null,
+          "source": null
+        }
+      },
+      "note": "The tag has no GitHub release (links.release is null): no \"GitHub release\" link; the release note from neighbors is there."
+    },
+    {
+      "name": "rule-6-tag-without-release",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": "v1.0.0",
+          "slogan": null,
+          "links": {
+            "release": null
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": null,
+          "source": null
+        }
+      },
+      "note": "A tag without a GitHub release and no neighbors: no block and no links."
+    },
+    {
+      "name": "rule-6-no-version",
+      "input": {
+        "record": {
+          "repository_id": 1,
+          "repository": "octolab/x",
+          "tag": null,
+          "slogan": null,
+          "links": {
+            "release": null
+          },
+          "project": {
+            "title": "X",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "X keeps every session under your verdict.",
+            "kind": "cli",
+            "fork": false,
+            "archived": false,
+            "status": "active"
+          }
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": null,
+        "description": {
+          "shown": true,
+          "value": "X keeps every session under your verdict.",
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": null,
+          "source": null
+        }
+      },
+      "note": "No version and no neighbors: no block and no links."
+    },
+    {
+      "name": "older-schema-no-neighbors",
+      "input": {
+        "record": {
+          "schema": 1,
+          "name": "x",
+          "project": {
+            "title": null,
+            "emoji": "\ud83d\ude80",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "url": "https://x.octolab.org/"
+          },
+          "repository": "octolab/x",
+          "repository_id": 1,
+          "tag": "v1.0.0",
+          "since": "v1.0.0",
+          "sha": "8b73de35768ff20dada7cd4930983e92c0513ba4",
+          "published_at": "2026-12-01T10:00:00Z",
+          "platforms": [
+            "darwin/arm64",
+            "linux/amd64"
+          ],
+          "script": "install.sh",
+          "links": {
+            "release": "https://github.com/octolab/x/releases/tag/v1.0.0"
+          },
+          "publisher": "octomation/install-action@v0.3.0"
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": "https://github.com/octolab/x/releases/tag/v1.0.0",
+          "source": "record.links.release"
+        }
+      },
+      "note": "A record of an older schema (install `schema: 1`): it has no fields slogan, project.description, axes, flags or neighbors; a missing field reads as null. No \"what's new\" and no note; the GitHub release is links.release of the record; the state is active."
+    },
+    {
+      "name": "older-schema-no-project-no-links",
+      "input": {
+        "record": {
+          "schema": 1,
+          "name": "x",
+          "repository": "octolab/x",
+          "repository_id": 1,
+          "tag": "v1.0.0",
+          "since": "v1.0.0",
+          "sha": "8b73de35768ff20dada7cd4930983e92c0513ba4",
+          "published_at": "2026-12-01T10:00:00Z",
+          "platforms": [
+            "darwin/arm64",
+            "linux/amd64"
+          ],
+          "script": "install.sh",
+          "publisher": "octomation/install-action@v0.3.0"
+        }
+      },
+      "expected": {
+        "repository": "octolab/x",
+        "tag": "v1.0.0",
+        "description": {
+          "shown": false,
+          "value": null,
+          "hidden_by": []
+        },
+        "state": "active",
+        "whats_new": {
+          "shown": false,
+          "value": null,
+          "source": null
+        },
+        "notes_link": {
+          "url": null,
+          "source": null
+        },
+        "release_link": {
+          "url": null,
+          "source": null
+        }
+      },
+      "note": "The record has no project, links or neighbors: all their fields are null. No block and no links."
+    }
+  ]
+}

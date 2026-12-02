@@ -11,19 +11,24 @@ from its head. Keep both working; read this before changing anything.
 
 | Path | Written by | Notes |
 | --- | --- | --- |
-| `modules/<module path>.json` | the module's release workflow, with [vanity-action](https://vanity-action.octolab.org/) as the OctoLab Releaser App | The entry: repository, branch, visibility, packages, topics, version. Never edit by hand except as the maintainer, as the README describes |
-| `docs/catalog.json` | by hand | The cards of the catalog page: what a person reads about each module, and the groups of the page. Changes only when a module joins, leaves or is described anew |
-| `docs/` other than `catalog.json` | by hand | The catalog page, Nextra on Next.js; see [docs/README.md](docs/README.md) |
-| `bin/catalog.py` | by hand | The one place that knows the catalog: checks entries and cards, renders the package pages, prints the data of the catalog page (`site`), lays the page over `/` (`build --site`) |
+| `modules/<module path>.json` | the module's release, with [vanity-action](https://github.com/octomation/vanity-action) as the OctoLab Releaser App | The entry: repository, branch, visibility, packages, topics, version. Never edit by hand except as the maintainer, as the README describes |
+| `cards/<name>/index.json`, `thumb.png` | vanity-action: `publish` of the module's release or of a released tag again (profile `published`); the initial filling, `describe` run once locally (profile `derived`) | The card: what a person reads, and in `neighbors` the links to the other hubs the publisher passed. Never edit by hand. A maintainer moves a card only when a module is renamed |
+| `history/<name>/vX.Y.Z.json` | vanity-action: `publish` (the file of the published tag, or of an older tag published again); the initial filling | One file per version: its day in the hub, slogan, release, note, module and packages `main`. Never edit by hand |
+| `revoked/<name>.json` | the `revoke` script of the action's skill, run by the maintainer | The mark of a revoked module: its entry stays for the import path, its card and history are gone, the site does not show it |
+| `schema/vanity.cue` | copied by hand from the action, at the version the `vet` of `cd.urls.yml` and `Makefile` pins | The check of the hub. Update it in the same commit as the pin |
+| `hub/icon.svg`, `hub/og.png` | by hand | The site's own pictures |
+| `bin/hub.py`, `bin/hub.css` | by hand | The site: the import pages of `bin/catalog.py`, the catalog page, a page per public module with its other hubs and its versions. Its texts (section titles, labels of themes, kinds and families, their colours) are the only words of the page written here |
+| `bin/catalog.py` | by hand | The entries and their rules, the import pages, the rules for what a publisher wrote (entries, cards and files of versions); the gate runs it as it is at the last deployed revision |
 | `bin/verify.py` | by hand | The independent check of every page, local and live |
-| `bin/pages.py`, `.github/settings.json` | by hand | GitHub Pages: the declared settings, the smoke test of the live site, `doctor` |
+| `bin/pages.py`, `.github/settings.json` | by hand | GitHub Pages and the SHA pinning of actions: the declared settings, the smoke test of the live site, `doctor` |
 | `bin/serve.py` | by hand | Serves a build as Pages does, and runs the go command against it |
-| `dist/`, `docs/dist/`, `docs/.next/`, `docs/node_modules/` | the build | Ignored by git |
+| `dist/` | the build | Ignored by git |
 
-The version, the date of a release, the release history, the packages and
-the repository are **not** in `docs/catalog.json`: the page reads them from
-the entries and from the catalog tags `<name>--vX.Y.Z` at build time. A
-release of a module therefore needs nothing here; a new module does.
+The version, the packages and the repository come from the entries; the day
+of a version, its slogan and its note from its file of version; everything a
+person reads about a module, and its other hubs, from its card. The build
+reads no other hub, no tag and no git history. A release of a module and a
+new module need nothing here.
 
 ## Two readers, one address
 
@@ -31,100 +36,61 @@ These hold for every page, and `bin/verify.py` fails the build otherwise:
 
 - `go-import` and `go-source` appear exactly once, first in `<head>`, before
   any script, style or link. The go command reads the head with a lenient
-  XML tokenizer and stops at the first thing it cannot read: an inline script
-  before the tags could hide them.
+  XML tokenizer and stops at the first thing it cannot read.
 - No redirect: the page is the answer for both readers.
 - A page of a published package of a public module links its documentation
   on pkg.go.dev; a page of a private module links nothing there.
 - `/` is the catalog page with the tags of the root module `go.octolab.org`.
-  `bin/catalog.py build --site docs/dist` puts them right after `<head>` of
-  the exported page, with no text between them (React hydrates the head).
-  Never add them in `docs/app/layout.jsx` too: they must appear once.
-- The export may not replace an import page or `modules.yml`; its `404/`
-  folder is dropped (Pages answers with `404.html`, and `404` is a valid path
-  segment of a module). Its other folders start with `_`, which a module path
-  never does.
+- The site's own files live under `_hub/` and `_vanity/`, which a module path
+  never starts with; `404.html`, `icon.svg`, `og.png` and `modules.yml` are
+  reserved names, and so is `index.json` (`RESERVED` in `bin/catalog.py`).
+
+The catalog shows the values of a card as they are: `bin/hub.py` never
+derives or corrects one, and calls no API for one. On `null` it falls back to
+what it has: the name for a missing title, 📦 for a missing emoji, a section
+for no theme. Such a value goes into no record. An axis value outside the
+dictionaries is shown as it is: a theme of its own, a badge of its kind or
+status.
 
 Nothing a publisher writes can fail the build of the site: a public module
-without a card is listed under "Not described yet", and a card of a module
-that became private is set aside. Both are warnings of
-`python3 bin/catalog.py cards`, in the log of every build. Errors in
-`docs/catalog.json` are the maintainer's own and stop the build, so check
-them in the same change. Keep it this way when you change `bin/catalog.py`:
-a module's release must never wait for someone to write its card.
+without a card is listed under "Not described yet"; of a card's `neighbors`
+an unknown channel or field is dropped silently, a bad fact alone and a link
+without a valid `url` whole, with a warning; a version without its file is
+shown without its day.
+What a publisher wrote wrong stops the gate, not the build. Keep it this way
+when you change `bin/hub.py`.
 
-## Add a module
+## A new module
 
-For now a module joins the catalog page by hand. Its entry arrives first,
-with the first release that runs vanity-action; its pages and `go get` work
-from that moment. The card follows.
+Nothing by hand. The first release that runs vanity-action writes its entry
+and, for a public module, its card and its file of version. A module
+published by an older action has its entry and no new card: the page shows
+the version of the entry with the texts of the older card, until the project
+publishes with the new action.
 
-1. **Notice it.** `python3 bin/catalog.py cards` warns
-   `go.octolab.org/<path>: no card in docs/catalog.json`; the delivery logs the
-   same warning, and the page lists the module under "Not described yet".
-2. **Private?** A private module gets no card: the page lists private modules
-   by their path only (#499). Stop here.
-3. **Read the project.** Take the facts from the project's own site, its
-   README and its `AGENTS.md`, not from memory: the emoji it uses, its slogan,
-   what it does for the user, the URL pattern of its release notes. Open every
-   URL you are going to write (`curl -sI`), and the release notes of the
-   published version.
-4. **Check the command.** A tool's `install` must work as written: a Formula
-   of `octolab/tap`, or `go install <module>@latest` tried in an empty GOPATH
-   (`GOBIN=$(mktemp -d) GOPATH=$(mktemp -d) go install …`). A library needs no
-   `install`: the card shows `go get <module>@latest`.
-5. **Add the card** to `items` in `docs/catalog.json`. The order of `items`
-   within a group is the order on the page: products first, by how much they
-   are used. Fields:
+What a project needs to be described well (topics `<axis>--<value>`, the
+first lines of its README, `docs/public/thumb.png`) is the hub's block of the
+project's AGENTS.md, which the skill of vanity-action inserts. The admission
+of a publisher is its name and repository id in `PUB_VANITY`, the owner's
+organization variable.
 
-   | Field | Required | Meaning |
-   | --- | --- | --- |
-   | `module` | yes | The module path, as in its entry |
-   | `group` | yes | The `id` of a group in `groups`: `tools` for a tool with its own site, `libraries`, `templates`, `more` for utilities and earlier services |
-   | `kind` | yes | `tool`, `library`, `template` or `service` |
-   | `emoji` | yes | The project's own emoji, as its README or site shows it |
-   | `title` | yes | The name as the project writes it |
-   | `tagline` | yes | The project's own slogan, one short sentence ending with a period |
-   | `summary` | yes | One or two sentences on what the user gets, in user terms |
-   | `site` | no | The project's own site, `https://` with a path (at least `/`), when one answers; without it the card links the module's page |
-   | `releaseNotes` | no | The URL of a release note with `{version}` in place of the version without `v`, e.g. `https://pulse.octolab.org/changelog/v{version}/`; without it the version links the tag in the repository |
-   | `install` | no | One command that installs a tool; a library shows `go get` without it |
-
-   Write in English, as the projects' sites do; no promises of unreleased
-   behaviour, no history of the project. A card is anchored at the module's
-   name (`/#indexit`); a name that the page itself uses as an id (a section:
-   `top`, `how`, `unlisted`, `private`, `notes`; a group id; a name ending in
-   `-title` or starting with `resolver-`) is anchored at its module path
-   instead; nothing to do.
-6. **Check**, from the repository root:
-
-   ```sh
-   make validate   # entries and cards
-   make test       # the tools of the catalog
-   make deps       # once: npm ci in docs/
-   make            # the catalog page over the import pages, verified
-   make resolve    # the go command against this build, not the live site
-   ./Taskfile resolve --all   # every released public module, the new one included
-   ```
-
-7. **Look at it.** `make serve` serves the build at <http://127.0.0.1:8040/>
-   as Pages would; open the card, the module's page and one package page, in
-   light and dark, on a wide and a narrow screen. `./Taskfile docs dev` is the
-   page alone with live reload, without the import pages and their tags.
-8. **Hand it over.** The maintainer commits: stage the change and give one
-   message, `docs(catalog): add <name>`.
+To look at a build: `make`, `make serve`, then <http://127.0.0.1:8040/>, in
+light and dark, on a wide and a narrow screen.
 
 ## Change or remove
 
 | Event | By hand |
 | --- | --- |
-| A new release of a module | nothing: the delivery rebuilds the site and its smoke test fails while a card shows another version |
-| A new site, release notes path or install command | the card's fields; check the URLs; `docs(catalog): update <name>` |
-| A module becomes private | delete its card (a warning until then) |
-| A module is retired from the catalog | the maintainer deletes its entry and its card in one commit: a card without an entry stops the build |
-| A new group | add it to `groups` (`id` in lowercase letters, not a section of the page); a group renders even with no public card, and the navbar in `docs/content/_meta.js` links `tools`, `libraries` and `templates` by id: rename them together |
-| The page's texts | `docs/content/index.mdx` and `docs/components/`; they name no module by hand, keep them so |
-| The social preview | `docs/scripts/og.html`, rendered by `docs/scripts/og.mjs` (see docs/README.md); it names no module and no version |
+| A new release of a module | nothing: the delivery rebuilds the site; the smoke test fails while a row does not show the version of the deployed commit |
+| A new site, emoji, slogan or description of a project | nothing here: the project changes its repository and publishes again (its `Hubs` workflow by hand, the latest tag) |
+| A module becomes private | nothing by hand: the push of its next `publish` must drop the card and `history/<name>/` together (the schema holds every file of version to a card); the gate lets a publisher delete files of version only then, and only of that repository |
+| A module is revoked | the maintainer runs the `revoke` script of the action's skill: out of `PUB_VANITY`, then one commit deleting the card and `history/<name>/` and writing `revoked/<name>.json`; the entry stays for the import path |
+| A module is retired from the catalog | the maintainer deletes its entry, its card and its history in one commit: a card without an entry fails the check of the hub |
+| A module is renamed in the catalog | the maintainer moves `cards/<old>/` and `history/<old>/` to the new name with `project.name`, in one commit with the entry |
+| A new version of vanity-action | the pin in the `vet` of `cd.urls.yml` and `Makefile` (a commit, `# vX.Y.Z` next to it), and `schema/vanity.cue`, in one commit, before any publisher moves to it |
+| A new other hub to show | first in the contract of this catalog (`neighbors` of the schema, declared by the owner), then `bin/hub.py` (`DECLARED`) |
+| The page's texts | `bin/hub.py` (`THEMES`, `FAMILIES`, `SECTIONS`, the copy of the page) and `bin/hub.css`; they name no module by hand, keep them so |
+| An action of a workflow | by its commit with the version in a comment, `uses: owner/repo@<sha> # vX.Y.Z`; Dependabot proposes the updates |
 
 ## Pages and HTTPS
 
@@ -133,17 +99,23 @@ built by GitHub Actions, with Enforce HTTPS on; `.github/settings.json`
 declares all three. The delivery checks the settings on GitHub before it
 builds (`bin/pages.py settings`) and, after the deploy, that every page
 serves `go get` (`bin/verify.py --url`), and that the catalog page, its
-assets, its 404, a card per module at its version and the redirect of
-`http://` to `https://` are there (`bin/pages.py smoke`).
-`python3 bin/pages.py doctor` runs the same checks on demand and lists
-workflows that are off.
+stylesheet, its 404, a row per described module at the version of the
+deployed commit and the redirect of `http://` to `https://` are there
+(`bin/pages.py smoke`). `python3 bin/pages.py doctor` runs the same checks on
+demand, lists workflows that are off and says whether `sha_pinning_required`
+is on as `.github/settings.json` declares; after the deploy the delivery
+compares it too (`bin/pages.py pinning`): a difference fails with the `gh`
+command, and a token that may not read it (HTTP 403, as the workflow's)
+only warns. The full check is local, as an admin of the repository: run
+`python3 bin/pages.py pinning` with your own `gh` signed in (`gh auth status`).
 
 ## Ground rules
 
 - The agent prepares a change in full and hands over its commit message; the
   maintainer reviews, commits and pushes.
-- Facts on the page come from the catalog or from the project's own site; a
-  claim neither supports does not go on the page.
+- Facts on the page come from the records of this hub (entries, cards with
+  their `neighbors`, files of versions); a claim none of them supports does
+  not go on the page.
 - Nothing about a private module beyond what its entry already publishes.
-- The dependencies of the page follow octolab/skills and octolab/homebrew-tap;
-  Dependabot proposes npm updates of `docs/` daily.
+- The check of the hub is the action's (CONTRACT §7): `make validate` runs it
+  on the working copy; never weaken it here to let a record through.
