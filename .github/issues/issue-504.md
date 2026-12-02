@@ -18,7 +18,7 @@ state: CLOSED
 stateReason: COMPLETED
 duplicateOf: null
 createdAt: 2026-11-12T13:03:30Z
-updatedAt: 2026-11-17T17:46:33Z
+updatedAt: 2026-12-07T11:50:05Z
 lastEditedAt: 2026-11-17T17:45:38Z
 closedAt: 2026-11-17T17:46:33Z
 ---
@@ -31,7 +31,7 @@ CD reports success when GitHub Pages accepts the artifact, not when
 go.octolab.org serves the new catalog. The promise delivery asks for both:
 the live site is built from `main`, and it is checked after the deploy.
 The secret that reads the private submodules expires silently, and the
-check before checkout only tests that it is not empty. The promises are in the note "Обещания vanity" (Mindset); the first two assessments are the reports of 2026-11-10 and 2026-11-12.
+check before checkout only tests that it is not empty.
 
 ## PoC
 

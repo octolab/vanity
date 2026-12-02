@@ -18,7 +18,7 @@ state: CLOSED
 stateReason: COMPLETED
 duplicateOf: null
 createdAt: 2026-11-12T13:03:34Z
-updatedAt: 2026-11-17T17:46:37Z
+updatedAt: 2026-12-07T11:50:08Z
 lastEditedAt: 2026-11-17T17:45:41Z
 closedAt: 2026-11-17T17:46:36Z
 ---
@@ -31,7 +31,7 @@ closedAt: 2026-11-17T17:46:36Z
 `go-source` meta (the branch in the dir and file templates) and the
 redirect to the documentation are not checked, although
 `bin/lib/core/check.bash` says they are. The promise integrity asks that all
-three match. The promises are in the note "Обещания vanity" (Mindset); the first two assessments are the reports of 2026-11-10 and 2026-11-12.
+three match.
 
 ## PoC
 

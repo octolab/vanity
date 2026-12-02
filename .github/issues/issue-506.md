@@ -18,7 +18,7 @@ state: CLOSED
 stateReason: COMPLETED
 duplicateOf: null
 createdAt: 2026-11-12T13:03:38Z
-updatedAt: 2026-11-17T17:46:40Z
+updatedAt: 2026-12-07T11:50:11Z
 lastEditedAt: 2026-11-17T17:45:44Z
 closedAt: 2026-11-17T17:46:40Z
 ---
@@ -31,7 +31,7 @@ The build holds a token that reads every private repository of the
 catalog and writes the `go-import` of every module. The promise provenance
 asks for explicit versions of third-party code, minimal permissions and no
 untrusted text in shell. Actions are already pinned to patch tags; the rest
-is not kept. The promises are in the note "Обещания vanity" (Mindset); the first two assessments are the reports of 2026-11-10 and 2026-11-12.
+is not kept.
 
 ## PoC
 

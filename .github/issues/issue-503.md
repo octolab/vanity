@@ -18,7 +18,7 @@ state: OPEN
 stateReason: null
 duplicateOf: null
 createdAt: 2026-11-12T13:03:26Z
-updatedAt: 2026-11-12T16:25:07Z
+updatedAt: 2026-12-07T11:50:02Z
 lastEditedAt: null
 closedAt: null
 ---
@@ -32,7 +32,7 @@ hand. Delivery was down from December 2025 to November 2026 and nobody
 noticed: the CD schedule rebuilds the site, it does not check it, and the
 history of runs is deleted every month (`retain_days: 0`,
 `keep_minimum_runs: 0` in `cleanup.runs.yml`). This covers the promises
-watch, availability and durability. The promises are in the note "Обещания vanity" (Mindset); the first two assessments are the reports of 2026-11-10 and 2026-11-12.
+watch, availability and durability.
 
 ## PoC
 

@@ -18,7 +18,7 @@ state: CLOSED
 stateReason: COMPLETED
 duplicateOf: null
 createdAt: 2026-11-12T13:03:43Z
-updatedAt: 2026-11-17T17:46:42Z
+updatedAt: 2026-12-07T11:50:14Z
 lastEditedAt: 2026-11-17T17:45:47Z
 closedAt: 2026-11-17T17:46:42Z
 ---
@@ -34,7 +34,7 @@ and octolab/config broke the last one: v0.0.1–v0.0.4 exist only in the Go
 proxy, while 26 projects, including the templates go-tool and go-service,
 still require them. Anyone who sets `GOPRIVATE=go.octolab.org` to reach the
 private modules bypasses the proxy and fails. After [[issue-500]] the same
-contract is what a project accepts when it publishes itself. The promises are in the note "Обещания vanity" (Mindset); the first two assessments are the reports of 2026-11-10 and 2026-11-12.
+contract is what a project accepts when it publishes itself.
 
 ## PoC
 
