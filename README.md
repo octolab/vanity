@@ -355,39 +355,31 @@ of the Releaser App on `main` whose entry holds that version.
 
 ## Switching to vanity-action v0.2.0
 
-For the owner, once, in this order:
+Done on 2026-12-07, in this order:
 
-1. **Release the action.** Every check runs its `vet` with `npx` at the
-   commit of `octomation/vanity-action@v0.2.0` (the gate, `Makefile`):
-   without that commit the check of the hub fails everywhere, and the
-   delivery with it. Done: the pins name the commit of the released tag.
-2. **Create `PUB_VANITY`**, an organization variable visible to
-   octolab/vanity and to the publishers, from the action's
-   `gate.example.json` (`{name: repository_id}`): the admission of
-   publishers. `publish` reads it with the App's token through the API and
-   prints nothing of it; the gate of the delivery reads it into the
-   environment of one step.
-3. **Give the Releaser App Variables: read** on octolab/vanity, next to
-   Contents: write, and accept its request of permissions: `publish` v0.2.0
-   reads `PUB_VANITY` with its token and refuses every release without it.
-4. **Commit this change** in one commit: the cards, `history/`, `schema/`,
-   the workflows, `bin/`, `hub/`, the removed `docs/`. The cards and the
-   files of versions in this change are those of the initial filling
-   (`describe` and `link --hub` of the action, run once locally with the
-   links of the other hubs); if a project published after it, run it again
-   before the commit. Wait for **Continuous
-   delivery** to deploy it: from then on the gate judges cards and files of
-   versions with the new `bin/catalog.py`.
-5. **Turn on `sha_pinning_required`** for octolab/vanity once the pinned
-   workflows are on `main`: `python3 bin/pages.py doctor` prints the command.
-6. **Only then** let a project publish with v0.2.0. A card pushed before the
-   deploy of step 4 is judged by the old validator, which knows no cards: the
-   delivery stops until the maintainer vouches.
-7. **For revocation**, give the `gh` of the owner the right to write the
-   variables of the organization: the `revoke` script of the action's skill
+1. **The action is released**, and every check runs its `vet` with `npx` at
+   the commit of `octomation/vanity-action@v0.2.0` (the gate, `Makefile`).
+2. **`PUB_VANITY`**, an organization variable visible to octolab/vanity,
+   from the action's `gate.example.json` (`{name: repository_id}`): the
+   admission of publishers. `publish` reads it with the App's token through
+   the API and prints nothing of it; the gate of the delivery reads it into
+   the environment of one step.
+3. **The Releaser App has Variables: read** on octolab/vanity, next to
+   Contents: write: `publish` v0.2.0 reads `PUB_VANITY` with its token and
+   refuses every release without it.
+4. **One commit** brought the cards, `history/`, `schema/`, the workflows,
+   `bin/`, `hub/` and removed `docs/`; the cards and the files of versions
+   are those of the initial filling (`describe` and `link --hub` of the
+   action, run once locally with the links of the other hubs). From its
+   deploy on, the gate judges cards and files of versions with the new
+   `bin/catalog.py`.
+5. **`sha_pinning_required`** is on for octolab/vanity.
+6. **For revocation**, the `gh` of the owner writes the variables of the
+   organization (`admin:org`): the `revoke` script of the action's skill
    takes the name out of `PUB_VANITY`.
 
-`python3 bin/pages.py doctor` afterwards prints only `ok`.
+From now on a project may publish with v0.2.0; `.github/self-control.md`
+watches the first one. `python3 bin/pages.py doctor` prints only `ok`.
 
 ## What changed with vanity-action v0.2.0
 
