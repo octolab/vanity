@@ -2,7 +2,7 @@ name: Workflow runs cleanup
 
 on:
   schedule:
-    - cron: 0 6 2 * * # at 06:00 on day-of-month 2, UTC, a day after the monthly delivery
+    - cron: 0 6 2 * * # at 06:00 on day-of-month 2, UTC
 
   workflow_dispatch:
     inputs:

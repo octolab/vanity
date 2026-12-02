@@ -245,10 +245,12 @@ packages or topics of an entry, rewriting the texts of a card.
 - cue v0.18.0 and Node.js 22+ for the check of the hub (`make validate`):
   `vanity-action vet` runs with `npx` at the pinned commit.
 - Every `uses:` of the workflows is pinned to a commit with its version in a
-  comment, and `.github/settings.json` declares `sha_pinning_required`;
-  Dependabot updates the pins weekly. The action's own `npx` (the gate,
-  `Makefile`) is pinned the same way, to the commit of vanity-action v0.2.0;
-  a new release of the action is pinned by hand.
+  comment (`@<sha> # vX.Y.Z`), and `.github/settings.json` declares
+  `sha_pinning_required`; `bin/tests/test_workflows.py` (`make test`) fails
+  on a `uses:` pinned otherwise. Dependabot updates the pins weekly. The
+  action's own `npx` (the gate, `Makefile`) is pinned the same way, to the
+  commit of vanity-action v0.2.0; a new release of the action is pinned by
+  hand.
 - Bash 4+ and Go for the local tasks of `./Taskfile`: `make check`, the smoke
   test of the live site, and `make resolve`, the go command against a build.
 - Only for the one-off seed: Go and the GitHub CLI with read access to the
