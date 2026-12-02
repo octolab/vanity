@@ -55,11 +55,10 @@ The rules that keep both readers working are in [AGENTS.md](AGENTS.md).
   files of versions and marks of revocation, and `vanity-action vet` for the
   bytes and pictures; the gate of every delivery and every pull request runs
   both (`make validate`).
-- **The initial filling** ran once, locally, when the hub moved to
-  vanity-action v0.2.0: `describe` wrote a derived card for every public
-  module and a file for every version the hub already had, with the links of
-  the other hubs as they were then (`link --hub` of each action). It is not
-  run again; a project's publication replaces its derived card.
+- **A derived card** stands for a public module whose project has not
+  published with vanity-action v0.2.0 yet: `describe` of the action wrote it
+  locally, with the links of the other hubs (`link --hub` of each action).
+  The project's next publication replaces it.
 
 ## 📦 How a project publishes itself
 
@@ -171,12 +170,10 @@ package path is published by two entries, and no entry renders a parent page
 over another entry's package; names are unique; a card belongs to a public
 module with an entry of the same name, a file of version to a card.
 
-The 35 entries of the migration (issue 500) were seeded once from the
-submodules of `0f56e6a` with `./Taskfile seed --action <vanity-action checkout>
---rev 0f56e6a` (`bin/seed.py`). Their `version` stays `null` until the next
-release of each project: a release displaces its seed. `python3 bin/catalog.py
-progress` counts them, and **Continuous delivery** writes the same to its log
-and job summary.
+An entry with `version: null` is a seed, listed from the repository before
+its project published here (`python3 bin/seed.py`); the project's
+next release displaces it. `python3 bin/catalog.py progress` counts the seeds,
+and **Continuous delivery** writes the same to its log and job summary.
 
 ### Private modules
 
@@ -352,52 +349,6 @@ bin/releaser-secrets.sh --pem key  # prove a Releaser key, then set or rotate it
 `bin/verify-live.sh` runs this checkout's `bin/verify.py` against the entries
 of `main` read as data, and checks that every catalog tag is a verified commit
 of the Releaser App on `main` whose entry holds that version.
-
-## Switching to vanity-action v0.2.0
-
-Done on 2026-12-07, in this order:
-
-1. **The action is released**, and every check runs its `vet` with `npx` at
-   the commit of `octomation/vanity-action@v0.2.0` (the gate, `Makefile`).
-2. **`PUB_VANITY`**, an organization variable visible to octolab/vanity,
-   from the action's `gate.example.json` (`{name: repository_id}`): the
-   admission of publishers. `publish` reads it with the App's token through
-   the API and prints nothing of it; the gate of the delivery reads it into
-   the environment of one step.
-3. **The Releaser App has Variables: read** on octolab/vanity, next to
-   Contents: write: `publish` v0.2.0 reads `PUB_VANITY` with its token and
-   refuses every release without it.
-4. **One commit** brought the cards, `history/`, `schema/`, the workflows,
-   `bin/`, `hub/` and removed `docs/`; the cards and the files of versions
-   are those of the initial filling (`describe` and `link --hub` of the
-   action, run once locally with the links of the other hubs). From its
-   deploy on, the gate judges cards and files of versions with the new
-   `bin/catalog.py`.
-5. **`sha_pinning_required`** is on for octolab/vanity.
-6. **For revocation**, the `gh` of the owner writes the variables of the
-   organization (`admin:org`): the `revoke` script of the action's skill
-   takes the name out of `PUB_VANITY`.
-
-From now on a project may publish with v0.2.0; `.github/self-control.md`
-watches the first one. `python3 bin/pages.py doctor` prints only `ok`.
-
-## What changed with vanity-action v0.2.0
-
-- **Gone:** the hand-written cards of `docs/catalog.json` and the catalog page
-  of `docs/` (Nextra on Next.js, its npm dependencies, its overrides and their
-  Dependabot updates); `bin/catalog.py cards` and `site`, and `build --site`;
-  the monthly run of the delivery; the manual step "Add a module" of
-  AGENTS.md. Never shipped and dropped before release (decisions of the owner
-  of 2026-12-06): a daily `describe`, `/index.json` for the other hubs, the
-  reading of their indexes and of the chronology, the event
-  `hub-index-updated` and `HUB_DISPATCH_TOKEN`.
-- **New:** `cards/`, `history/`, `revoked/` and `schema/` from the action; the
-  check of the hub in the gate and in pull requests; `bin/hub.py`, which
-  builds the site with the project page and its versions; the pinning of
-  every action to a commit.
-- **Kept:** the entries and the import pages, the gate and its trust anchor,
-  `vouch`, the go command against every build, the smoke test of the live
-  site.
 
 <p align="right">made with ❤️ for everyone by <a href="https://www.octolab.org/">OctoLab</a></p>
 
