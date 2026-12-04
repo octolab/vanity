@@ -301,7 +301,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
       - name: Check the bytes
-        run: npx --yes github:octomation/vanity-action#92d3b1149862cb38f8c2bc21eec16b40cc05480e vet . # v0.2.0
+        run: npx --yes github:octomation/vanity-action#26b8f11dc85ccbfdfa877083c0faa06130c33f08 vet . # v0.2.1
 
       # the validator of the last deployed revision judges the publishers; a
       # card and its files of versions keep the repository_id the owner's

@@ -21,8 +21,8 @@ list:
 # (files not yet committed included): the schema with cue
 # v0.18.0, then the bytes with the pinned action (VET overrides the command,
 # e.g. VET='node <vanity-action>/scripts/vet.mjs' to check with a local copy).
-# pinned to the commit of vanity-action v0.2.0
-VET ?= npx --yes github:octomation/vanity-action\#92d3b1149862cb38f8c2bc21eec16b40cc05480e vet
+# pinned to the commit of vanity-action v0.2.1
+VET ?= npx --yes github:octomation/vanity-action\#26b8f11dc85ccbfdfa877083c0faa06130c33f08 vet
 validate:
 	@ python3 bin/catalog.py check
 	@ set -e; entries=$$(git ls-files --cached --others --exclude-standard 'modules/*.json'); \

@@ -5,8 +5,9 @@
 //           the common core of a hub record (version 1), shared by the
 //           OctoLab hubs, and the fields of the channel. Two profiles:
 //           "published", written by `publish` in the module's release
-//           workflow, and "derived", written by `describe` in the catalog for
-//           a module without a published card.
+//           workflow, and "derived", written once by the initial fill of the
+//           catalog (`describe`, run locally) for a module without a
+//           published card.
 //   #Entry  modules/<module path>.json: the entry of a module, schema 1, as
 //           vanity-action v0.1.0 released it. It does not change; the
 //           card does not replace it, it stands next to it.
@@ -58,7 +59,8 @@ import (
 
 	// Identity and release.
 	repository_id!: int & >0
-	// The current name of the repository; a rename rewrites it (describe).
+	// The current name of the repository; a rename reaches the card when the
+	// module publishes again.
 	repository!: #Repository
 	// The release tag: the version of the module's entry, a stable vX.Y.Z.
 	// Null only in a derived card of a module without a version (a seed).
@@ -128,8 +130,8 @@ import (
 
 	// A published card is about a tag: tag and sha are never null. A tag
 	// without a GitHub release (a library tagged only)
-	// leaves published_at, links.release and slogan null; describe fills
-	// them when a release appears.
+	// leaves published_at, links.release and slogan null; publishing the
+	// tag again fills them once a release appears.
 	if profile == "published" {
 		tag!: string
 		sha!: string
@@ -192,22 +194,22 @@ import (
 // Keys in this order when present; at least one.
 #Neighbors: {
 	brew?: {
-		url!:     #URL
+		url!:     #LinkURL
 		install?: #Commands
 		service?: bool
 	}
 	changelog?: {
 		// The release note of this tag.
-		url!:    #URL
+		url!:    #LinkURL
 		slogan?: #Slogan
 	}
 	install?: {
-		url!:     #URL
+		url!:     #LinkURL
 		install?: #Commands
 		since?:   #Tag
 	}
 	skills?: {
-		url!:    #URL
+		url!:    #LinkURL
 		skills?: [#Value, ...#Value] & list.UniqueItems()
 	}
 } & struct.MinFields(1)
@@ -217,8 +219,11 @@ import (
 #Commands: [#Command, ...#Command]
 #Command: {
 	id!:      "brew" | "curl" | "go-install" | "go-get" | "claude" | "codex" | "skills" | "binary"
-	command!: #Line
+	command!: #Line & strings.MaxRunes(512)
 }
+
+// The address of a neighbour's link: at most 2048 characters.
+#LinkURL: #URL & strings.MaxRunes(2048)
 
 // --- the mark of a revoked module --------------------------------------
 
@@ -354,8 +359,8 @@ for p, c in files if regexp.Match("^(.*/)?cards/[a-z0-9-]+(/[a-z0-9-]+)*/index\\
 }
 
 // The card is about the version of its entry. It may lag behind it: a
-// publisher on an old pin writes a newer entry, and the next describe
-// rewrites the card; the action warns. What a lag cannot
+// publisher on an old pin writes a newer entry, and publishing the
+// current version again rewrites the card; the action warns. What a lag cannot
 // give is an error: a card of a version when the entry has none, a card
 // newer than the entry, another commit for the same version. The conditions
 // sit in the clauses of the comprehensions: cue v0.18 does not apply an if

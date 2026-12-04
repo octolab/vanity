@@ -249,7 +249,7 @@ packages or topics of an entry, rewriting the texts of a card.
   `sha_pinning_required`; `bin/tests/test_workflows.py` (`make test`) fails
   on a `uses:` pinned otherwise. Dependabot updates the pins weekly. The
   action's own `npx` (the gate, `Makefile`) is pinned the same way, to the
-  commit of vanity-action v0.2.0; a new release of the action is pinned by
+  commit of vanity-action v0.2.1; a new release of the action is pinned by
   hand.
 - Bash 4+ and Go for the local tasks of `./Taskfile`: `make check`, the smoke
   test of the live site, and `make resolve`, the go command against a build.
