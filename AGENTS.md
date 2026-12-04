@@ -13,7 +13,7 @@ from its head. Keep both working; read this before changing anything.
 | --- | --- | --- |
 | `modules/<module path>.json` | the module's release, with [vanity-action](https://github.com/octomation/vanity-action) as the OctoLab Releaser App | The entry: repository, branch, visibility, packages, topics, version. Never edit by hand except as the maintainer, as the README describes |
 | `cards/<name>/index.json`, `thumb.png` | vanity-action: `publish` of the module's release or of a released tag again (profile `published`); the initial filling, `describe` run once locally (profile `derived`) | The card: what a person reads, and in `neighbors` the links to the other hubs the publisher passed. Never edit by hand. A maintainer moves a card only when a module is renamed |
-| `history/<name>/vX.Y.Z.json` | vanity-action: `publish` (the file of the published tag, or of an older tag published again); the initial filling | One file per version: its day in the hub, slogan, release, note, module and packages `main`. Never edit by hand |
+| `history/<name>/vX.Y.Z.json` | vanity-action: `publish` (the file of the published tag, or of an older tag published again); the initial filling | One file per version: its day in the hub, slogan, release, note, module, packages `main` and the commands that install it. Never edit by hand |
 | `revoked/<name>.json` | the `revoke` script of the action's skill, run by the maintainer | The mark of a revoked module: its entry stays for the import path, its card and history are gone, the site does not show it |
 | `schema/vanity.cue` | copied by hand from the action, at the version the `vet` of `cd.urls.yml` and `Makefile` pins | The check of the hub. Update it in the same commit as the pin |
 | `hub/icon.svg`, `hub/og.png` | by hand | The site's own pictures |
@@ -25,8 +25,12 @@ from its head. Keep both working; read this before changing anything.
 | `dist/` | the build | Ignored by git |
 
 The version, the packages and the repository come from the entries; the day
-of a version, its slogan and its note from its file of version; everything a
-person reads about a module, and its other hubs, from its card. The build
+of a version, its slogan, its note and its commands from its file of
+version; everything a person reads about a module, its packages, its
+commands and its other hubs, from its card. The module pages and the
+catalog page derive no command and no list of packages: a card of an older
+action without them shows none; the import pages of `bin/catalog.py` keep
+their `go get` of a package. The build
 reads no other hub, no tag and no git history. A release of a module and a
 new module need nothing here.
 
@@ -87,7 +91,7 @@ light and dark, on a wide and a narrow screen.
 | A module is revoked | the maintainer runs the `revoke` script of the action's skill: out of `PUB_VANITY`, then one commit deleting the card and `history/<name>/` and writing `revoked/<name>.json`; the entry stays for the import path |
 | A module is retired from the catalog | the maintainer deletes its entry, its card and its history in one commit: a card without an entry fails the check of the hub |
 | A module is renamed in the catalog | the maintainer moves `cards/<old>/` and `history/<old>/` to the new name with `project.name`, in one commit with the entry |
-| A new version of vanity-action | the pin in the `vet` of `cd.urls.yml` and `Makefile` (a commit, `# vX.Y.Z` next to it), and `schema/vanity.cue`, in one commit, before any publisher moves to it |
+| A new version of vanity-action | the pin in the `vet` of `cd.urls.yml` and `Makefile` (a commit, `# vX.Y.Z` next to it), and `schema/vanity.cue`, in one commit, before any publisher moves to it; when the version changes the form of the card, the same commit holds the cards and the files of version that `vanity-action rewrite --hub .` of that version wrote |
 | A new other hub to show | first in the contract of this catalog (`neighbors` of the schema, declared by the owner), then `bin/hub.py` (`DECLARED`) |
 | The page's texts | `bin/hub.py` (`THEMES`, `FAMILIES`, `SECTIONS`, the copy of the page) and `bin/hub.css`; they name no module by hand, keep them so |
 | An action of a workflow | by its commit with the version in a comment, `uses: owner/repo@<sha> # vX.Y.Z`; Dependabot proposes the updates |

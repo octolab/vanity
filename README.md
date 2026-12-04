@@ -29,15 +29,21 @@ means no block.
 Every address of go.octolab.org answers a person and the go command alike:
 
 - `/` is the catalog: the public modules grouped by kind and theme, products
-  first, with the command to get each one, the commands the other hubs offer
+  first, with the commands to get each one, as its card's `link` gives them
+  (`go install <package>@<tag>`, or `go get <module>@<tag>` for a library),
+  the commands the other hubs offer
   for it (Homebrew, a script, skills) and links to its documentation,
   repository and site. What a module is comes from its card, the other hubs
   from the card's `neighbors`, versions and their days from `history/`.
 - `/<path>/` is the page of a module, a package or a directory of one: its
   import path, version, packages below it and the same links. The page of a
-  public module root is the project's page: its card, the other hubs, and a
-  block of versions, each with its day, slogan, release note and the
-  `go install`/`go get` command for that very version. No redirect.
+  public module root is the project's page: its card, the packages its card
+  lists, the other hubs, and a block of versions, each with its day, slogan,
+  release note and the `go install`/`go get` commands of that very version
+  as its file of version carries them. The module pages and the catalog
+  page derive no command and no list of packages: a record without them, or
+  an outdated card's packages, show none. The import pages of the
+  generator keep their `go get` of a package. No redirect.
 - The go command asks for the same addresses with `?go-get=1` and reads the
   `go-import` and `go-source` tags, which come first in the head of every
   page, the catalog included.
@@ -145,10 +151,17 @@ the card, what a person reads. Profile `published` when the project's own
 release wrote it, `derived` when the initial filling did; its fields and where
 each one comes from are the action's contract, checked by
 [`schema/vanity.cue`](schema/vanity.cue), a pinned copy of the action's
-schema. `neighbors` holds the links to the other hubs that this catalog
+schema. Its `packages` are the module's packages as full import paths, the
+same as its entry's at the card's tag, and its `link` is the module's own
+link, `{url, install}`: the page `https://<module path>/` and the commands
+that install the card's tag, made by the code of vanity-action that gives
+the other hubs the same link. The schema holds both to the entry and that
+rule. `neighbors` holds the links to the other hubs that this catalog
 shows, with the fields it takes from each: `brew` (`url`, `install`,
 `service`), `install` (`url`, `install`, `since`), `skills` (`url`, `skills`)
-and `changelog` (`url`, `slogan`, the release note). The site shows a card's
+and `changelog` (`url`, `slogan`, the release note); brew's `life`, the
+commands of an installed package by their role, is kept by the schema and
+not shown. The site shows a card's
 values as they are, an axis value outside the dictionaries included; on
 `null` it falls back to what it has (the name for a missing title, 📦 for a
 missing emoji, a section for no theme), and such a value goes into no record.
@@ -157,7 +170,8 @@ link without a valid `url` whole, each with a warning in the build.
 
 `history/<name>/vX.Y.Z.json`: the file of one version: its commit, the day
 it came to this hub (`listed_at`), its slogan and release, the release note,
-the module and its packages `main` at that tag. The file of the card's tag
+the module, its packages `main` at that tag, and `install`, the commands
+that install exactly that version. The file of the card's tag
 equals the card; a publisher on an old pin of the action writes none, and the
 page shows that version without its day.
 
@@ -249,7 +263,7 @@ packages or topics of an entry, rewriting the texts of a card.
   `sha_pinning_required`; `bin/tests/test_workflows.py` (`make test`) fails
   on a `uses:` pinned otherwise. Dependabot updates the pins weekly. The
   action's own `npx` (the gate, `Makefile`) is pinned the same way, to the
-  commit of vanity-action v0.2.1; a new release of the action is pinned by
+  commit of vanity-action v0.2.2; a new release of the action is pinned by
   hand.
 - Bash 4+ and Go for the local tasks of `./Taskfile`: `make check`, the smoke
   test of the live site, and `make resolve`, the go command against a build.

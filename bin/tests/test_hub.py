@@ -176,18 +176,110 @@ class Records(unittest.TestCase):
         self.assertEqual(len(log.lines), 4)  # another tag, another repository, a newer schema, no entry
 
     def test_a_command_for_every_version_a_template_too(self):
-        r = {"tag": "v1.0.0", "href": None, "slogan": None, "main": [], "module": "go.octolab.org/template/module",
-             "listed": None}
+        # the commands of a version are its file's install, as they are
+        r = {"tag": "v1.0.0", "href": None, "slogan": None, "listed": None,
+             "install": ["go get go.octolab.org/template/module@v1.0.0"]}
         self.assertIn("go get go.octolab.org/template/module@v1.0.0", hub.release_line({"kind": "template"}, r))
-        r = {**r, "main": ["go.octolab.org/toolset/x/cmd/x"]}
+        r = {**r, "install": ["go install go.octolab.org/toolset/x/cmd/x@v1.0.0"]}
         self.assertIn("go install go.octolab.org/toolset/x/cmd/x@v1.0.0", hub.release_line({"kind": "cli"}, r))
+        # a file of vanity-action v0.2.1 or older carries none: the line has no command
+        self.assertNotIn("command", hub.release_line({"kind": "cli"}, {**r, "install": []}))
 
     def test_the_root_module_folds_its_versions_into_its_row(self):
-        r = {"tag": "v0.12.2", "href": None, "slogan": None, "main": [], "module": hub.HOST, "listed": None}
+        r = {"tag": "v0.12.2", "href": None, "slogan": None, "listed": None, "install": [f"go get {hub.HOST}@v0.12.2"]}
         self.assertIn("Versions (1)", hub.root_versions({"module": hub.HOST, "releases": [r]}))
         self.assertIn(f"go get {hub.HOST}@v0.12.2", hub.root_versions({"module": hub.HOST, "releases": [r]}))
         self.assertEqual(hub.root_versions({"module": hub.HOST, "releases": []}), "")
         self.assertEqual(hub.root_versions({"module": hub.HOST + "/x", "releases": [r]}), "")
+
+    def test_commands_and_packages_are_the_records_own(self):
+        log = hub.Log()
+        install = [{"id": "go-install", "command": "go install go.octolab.org/toolset/x/cmd/x@v1.0.0"},
+                   {"id": "brew", "command": "brew install x"}]
+        # of this channel's ids only, as they are; none without install
+        self.assertEqual(hub.commands_of(install, "w", log), ["go install go.octolab.org/toolset/x/cmd/x@v1.0.0"])
+        self.assertIsNone(hub.commands_of(None, "w", log))
+        self.assertEqual(log.lines, [])
+        for bad in ("go install x", [{"id": "go-install"}], [{"id": "go-install", "command": "a\nb"}]):
+            with self.subTest(bad=bad):
+                log = hub.Log()
+                self.assertIsNone(hub.commands_of(bad, "w", log))
+                self.assertEqual(len(log.lines), 1)
+        module = "go.octolab.org/toolset/x"
+        card = {"packages": [module, module + "/cmd/x", module + "/internal/y"]}
+        self.assertEqual(hub.packages_of(card, module, "w", hub.Log()), card["packages"])
+        self.assertIsNone(hub.packages_of({}, module, "w", hub.Log()))
+        log = hub.Log()
+        self.assertIsNone(hub.packages_of({"packages": [module, "go.octolab.org/other"]}, module, "w", log))
+        self.assertEqual(len(log.lines), 1)
+
+    def test_the_pages_show_the_cards_commands_and_packages(self):
+        # the built site of this catalog: the commands of each card's link
+        # and the packages it lists, none derived
+        out = self.dir / "site"
+        run = subprocess.run([sys.executable, str(ROOT / "bin/hub.py"), "build", str(out), "--root", str(ROOT)],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        for card_path in sorted((ROOT / "cards").glob("**/index.json")):
+            card = json.loads(card_path.read_text(encoding="utf-8"))
+            module = card["module"]
+            page = out / module[len(hub.HOST) + 1:] / "index.html" if module != hub.HOST else out / "index.html"
+            if not page.is_file():
+                continue
+            text = page.read_text(encoding="utf-8")
+            with self.subTest(card["project"]["name"]):
+                # a template is started from, not installed: its page shows no command
+                commands = [] if card["project"].get("kind") == "template" else card["link"]["install"]
+                for i in commands:
+                    self.assertIn(f'class="command">{hub.E(i["command"])}</div>', text)
+                if module != hub.HOST:  # / is the catalog, with the rows of every card
+                    self.assertEqual(text.count('class="command">'), len(commands))
+                    self.assertIn(f'<dt>Packages</dt><dd>{len(card["packages"])}, ', text)
+
+    def test_a_lagging_card_shows_no_packages_and_the_commands_of_the_entrys_version(self):
+        # a card of an older tag than its entry: its packages are of that tag,
+        # so none are shown; the commands are the file of the entry's version
+        out = self.dir / "site"
+        cards, history = self.dir / "cards", self.dir / "history"
+        shutil.copytree(ROOT / "cards", cards)
+        shutil.copytree(ROOT / "history", history)
+        card = cards / "indexit/index.json"
+        value = json.loads(card.read_text())
+        value["tag"] = "v0.4.1"
+        card.write_text(json.dumps(value))
+        run = subprocess.run([sys.executable, str(ROOT / "bin/hub.py"), "build", str(out), "--root", str(ROOT),
+                              "--cards", str(cards), "--history", str(history)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = (out / "toolset/indexit/index.html").read_text()
+        self.assertNotIn("<dt>Packages</dt>", page)
+        self.assertNotIn("Packages under the module root", page)
+        self.assertIn('<div class="command">go install go.octolab.org/toolset/indexit@v0.4.2</div>', page)
+
+    def test_the_terminal_shows_the_first_command_of_the_link(self):
+        out = self.dir / "site"
+        run = subprocess.run([sys.executable, str(ROOT / "bin/hub.py"), "build", str(out), "--root", str(ROOT)],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        home = (out / "index.html").read_text()
+        terminal = home[home.index('class="terminal"'):home.index('</section>', home.index('class="terminal"'))]
+        self.assertIn('<span class="c">$</span> go install go.octolab.org/toolset/maintainer@v0.6.2<br>', terminal)
+        self.assertNotIn("$</span> go get go.octolab.org/toolset/", terminal)
+
+    def test_a_card_without_its_link_shows_no_command(self):
+        # a card of vanity-action v0.2.1: the page derives no command
+        out = self.dir / "site"
+        cards = self.dir / "cards"
+        shutil.copytree(ROOT / "cards", cards)
+        card = cards / "indexit/index.json"
+        value = json.loads(card.read_text())
+        value.pop("link"), value.pop("packages")
+        card.write_text(json.dumps(value))
+        run = subprocess.run([sys.executable, str(ROOT / "bin/hub.py"), "build", str(out), "--root", str(ROOT),
+                              "--cards", str(cards), "--history", str(self.dir / "none")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        page = (out / "toolset/indexit/index.html").read_text()
+        self.assertNotIn("go install go.octolab.org/toolset/indexit", page)
+        self.assertNotIn("<dt>Packages</dt>", page)
 
     def test_the_site_reads_no_tags_and_no_neighbour(self):
         source = Path(hub.__file__).read_text(encoding="utf-8")

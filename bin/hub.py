@@ -15,8 +15,8 @@ Inputs, all in the checkout; nothing is asked of another service:
                   the neighbours the publisher passed in `neighbors`
                   (default: ROOT/cards);
   --history DIR   one file per version, history/<name>/<tag>.json: the
-                  day a version appeared here and its releases block
-                  (default: ROOT/history);
+                  day a version appeared here, its releases block and the
+                  commands that install it (default: ROOT/history);
   --revoked DIR   revoked/<name>.json, a module the owner revoked: its
                   entry stays for the import path, the site does not show it
                   (default: ROOT/revoked).
@@ -25,7 +25,12 @@ Nothing is read over the network, neither the neighbours' hubs nor the
 chronology, nor the tags or the git history of this hub.
 
 The values of the core are shown as the records carry them: this file
-never derives or corrects one. What it does on null (the name for a missing
+never derives or corrects one. The commands and the packages of a module
+too: a card carries its link (the page and the go install or go get
+commands) and its packages, a file of version the commands of that version,
+and the module pages and the catalog page show them as they are; a record
+without them shows none. The import pages of bin/catalog.py keep their own
+go get of a package. What it does on null (the name for a missing
 title, 📦 for a missing emoji, a section for no theme) stays on the page and
 goes into no record. An axis value outside the dictionaries is shown as it is.
 The standard library only.
@@ -257,9 +262,38 @@ def is_install(v):
                                         for i in v))
 
 
+def commands_of(install, where, log):
+    """The commands of a card's link or of a file of version, as they are:
+    [command, ...] of the ids of this channel, go-install and go-get. None
+    without install (a record of vanity-action v0.2.1 or older), with a
+    warning when it is there and not valid."""
+    if install is None:
+        return None
+    if not is_install(install) or not install:
+        log.warn(f"{where}: install is not a list of commands; no command shown")
+        return None
+    return [i["command"] for i in install if i["id"] in ("go-install", "go-get")]
+
+
+def packages_of(card, module, where, log):
+    """The packages a card lists, full import paths under its module, as
+    they are; None without them (a card of vanity-action v0.2.1 or older),
+    with a warning when they are there and not valid."""
+    value = card.get("packages") if card else None
+    if value is None:
+        return None
+    if not (isinstance(value, list) and all(isinstance(x, str) and (x == module or x.startswith(module + "/"))
+                                            and is_line(x) for x in value)):
+        log.warn(f"{where}: packages is not a list of the module's packages; none shown")
+        return None
+    return value
+
+
 # The neighbours this catalog shows and the facts it takes from each, as
 # #Neighbors of schema/vanity.cue declares them. Every other channel and field is
 # dropped without a word; a channel declared here and missing is no block.
+# brew's life (the commands of an installed package by their role) is kept by
+# the schema and not shown.
 DECLARED = {
     "brew": {"url": is_url, "install": is_install, "service": lambda v: isinstance(v, bool)},
     "install": {"url": is_url, "install": is_install, "since": is_tag},
@@ -373,23 +407,39 @@ def model(entries, cards, history, log, revoked=frozenset()):
         if site and urlsplit(site).hostname == HOST:
             site = None  # the own domain is not a site of the project
         mains = (card or {}).get("main_packages") or []  # of the card's tag, also when it is outdated
+        where = f"cards/{e['name']}/index.json"
         releases = []
         for tag, f in files.items():
             notes = f.get("notes") if isinstance(f.get("notes"), dict) else {}
             release = (f.get("links") or {}).get("release") if isinstance(f.get("links"), dict) else None
-            packages = f.get("main_packages") if isinstance(f.get("main_packages"), list) else []
             releases.append({"tag": tag, "listed": parse_time(f.get("listed_at")),
                              # what is new in that version: its slogan, else the note's
                              "slogan": next((x for x in (f.get("slogan"), notes.get("slogan")) if is_line(x)), None),
                              "href": next((u for u in (notes.get("url"), release) if is_url(u)), None),
-                             "module": f.get("module") if isinstance(f.get("module"), str) else e["module"],
-                             "main": [x for x in packages if isinstance(x, str)]})
+                             # the commands of that very version, as its file carries them
+                             "install": commands_of(f.get("install"), f"history/{e['name']}/{tag}.json", log) or []})
         if public and e["version"] and e["version"] not in files:
             # a publisher on the old pin wrote no file: the version of
-            # the entry still has its line, without a day, a slogan or a link;
-            # go get takes any version of the module
-            releases.append({"tag": e["version"], "listed": None, "slogan": None, "href": None,
-                             "module": e["module"], "main": []})
+            # the entry still has its line, without a day, a slogan, a link
+            # or a command
+            releases.append({"tag": e["version"], "listed": None, "slogan": None, "href": None, "install": []})
+        # the commands of the module: its card's link, of the card's tag; an
+        # outdated card's are of an older tag, so the version of the entry
+        # gives them from its file of version, or none is shown
+        link = (card or {}).get("link")
+        if card is None:
+            install = []
+        elif stale:
+            install = commands_of((files.get(e["version"]) or {}).get("install"),
+                                  f"history/{e['name']}/{e['version']}.json", log) or []
+        elif link is not None and not (isinstance(link, dict) and is_url(link.get("url"))):
+            log.warn(f"{where}: link has no valid url; no command shown")
+            install = []
+        else:
+            install = commands_of((link or {}).get("install"), f"{where}: link", log) or []
+        # an outdated card's packages are of an older tag: none shown, as its
+        # slogan and its neighbours
+        packages = packages_of(card, e["module"], where, log) if public and not stale else None
         releases.sort(key=lambda r: semver(r["tag"]), reverse=True)
         listed = next((r["listed"] for r in releases if r["tag"] == e["version"]), None)
         recent = sum(1 for r in releases if r["listed"] and latest and latest - r["listed"] <= WINDOW)
@@ -407,9 +457,11 @@ def model(entries, cards, history, log, revoked=frozenset()):
             "thumb": bool(card and card.get("thumb") and (card["_dir"] / "thumb.png").is_file()),
             "stale": stale, "version": e["version"], "listed": listed, "releases": releases,
             "slogan": shown["whats_new"], "notes": shown["notes"], "release": shown["release"],
-            "main": mains, "links": links,
+            "main": mains, "install": install, "links": links,
+            # the packages the card lists, as paths under the module root; none without them
+            "packages": [p[len(e["module"]):] for p in packages] if packages is not None else None,
             "k5": recent + 2 * sum(1 for c in ("brew", "install", "skills") if c in links),
-            "imp": sum(1 for x in e["packages"] if "internal" not in x.split("/")),
+            "imp": sum(1 for x in (packages or []) if "internal" not in x[len(e["module"]):].split("/")),
         }
         if gone:
             m["place"] = "revoked"
@@ -515,7 +567,8 @@ def badges(m, products=False):
     for channel in ("brew", "install", "skills"):
         if channel in m["links"]:
             out.append(f'<a class="badge n" href="{E(m["links"][channel]["url"])}">{channel}</a>')
-    out.append(f'<span class="badge">{m["imp"]} package{"s" if m["imp"] != 1 else ""}</span>')
+    if m["packages"] is not None:
+        out.append(f'<span class="badge">{m["imp"]} package{"s" if m["imp"] != 1 else ""}</span>')
     return "".join(out)
 
 
@@ -528,13 +581,10 @@ def version(m):
 
 
 def commands(m, kind_id):
+    """The commands of the card's link, as they are."""
     if m["kind"] == "template":
         return ""  # a template is started from, not installed (Use this template, on its page)
-    if kind_id in ("install", "earlier", "unlisted") and m["main"]:
-        return "".join(f'<div class="command small">go install {E(p)}@latest</div>' for p in m["main"])
-    if kind_id in ("import", "earlier", "unlisted"):
-        return f'<div class="command small">go get {E(m["module"])}@latest</div>'
-    return ""
+    return "".join(f'<div class="command small">{E(c)}</div>' for c in m["install"])
 
 
 def link(m):
@@ -573,7 +623,7 @@ def main_command(m):
         found = command_of(m, channel, kind)
         if found:
             return found
-    return f"go install {m['main'][0]}@latest" if m["main"] else None
+    return m["install"][0] if m["install"] else None
 
 
 def command_of(m, channel, kind):
@@ -619,8 +669,8 @@ def home(models, log):
       '<p class="hero-lead">Tools, libraries and templates of OctoLab live under <code>go.octolab.org</code>. '
       'Open an import path in a browser and you get the module’s page; the same address tells '
       '<code>go get</code> where the code is.</p>')
-    if root:
-        w(f'<div class="command">go get {HOST}@latest</div>')
+    if root and root["install"]:
+        w(f'<div class="command">{E(root["install"][0])}</div>')
     w(f'<p class="hero-note">{total} modules · {packages} packages · '
       f'{sum(1 for m in models if m["version"])} released through the catalog · '
       f'{len(public)} public, {total - len(public)} private</p></div>')
@@ -631,7 +681,9 @@ def home(models, log):
                                            for i, m in enumerate(hero)) + '</div><div class="term-body">')
         for i, m in enumerate(hero):
             brew = [x for x in (command_of(m, "brew", "brew"),) if x]
-            w(f'<div class="pane p{i + 1}"><span class="c">$</span> go get {E(m["module"])}@{E(m["version"])}<br>'
+            # the first command of the card's link, as it is; none derived
+            first = f'<span class="c">$</span> {E(m["install"][0])}<br>' if m["install"] else ""
+            w(f'<div class="pane p{i + 1}">{first}'
               f'<span class="m"># ?go-get=1 → head of the page</span><br><span class="g">&lt;meta name="go-import"</span> '
               f'content="{E(m["module"])} git {E(m["e"]["repository"])}"&gt;<br>'
               + (f'<span class="c">$</span> {E(brew[0])}' if brew else "") + '</div>')
@@ -744,10 +796,8 @@ def module_page(m):
     if m["kind"] == "template":
         out.append(f'<p><a class="release-pill" href="https://github.com/{E(m["repository"])}/generate">'
                    'Use this template →</a></p>')
-    elif m["main"]:
-        out += [f'<div class="command">go install {E(p)}@latest</div>' for p in m["main"]]
     else:
-        out.append(f'<div class="command">go get {E(m["module"])}@latest</div>')
+        out += [f'<div class="command">{E(c)}</div>' for c in m["install"]]
     also = []
     brew, curl, skills = (m["links"].get(c) for c in ("brew", "install", "skills"))
     if brew:
@@ -788,10 +838,11 @@ def module_page(m):
              ("Visibility", E(e["visibility"]))]
     if m["license"]:
         facts.append(("License", E(m["license"])))
-    facts.append(("Packages", f'{len(e["packages"])}, {m["imp"]} of them outside internal'))
+    if m["packages"] is not None:
+        facts.append(("Packages", f'{len(m["packages"])}, {m["imp"]} of them outside internal'))
     out.append('<h3 style="margin:28px 0 8px">Facts</h3><dl class="facts">'
                + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in facts) + '</dl>')
-    below = sorted((p for p in e["packages"] if p), key=lambda p: ("internal" in p.split("/"), p))
+    below = sorted((p for p in m["packages"] or [] if p), key=lambda p: ("internal" in p.split("/"), p))
     if below:
         out.append(f'<h3 style="margin:28px 0 8px">Packages under the module root ({len(below)})</h3><ul class="releases">'
                    + "".join(f'<li><a href="{catalog.page_url(m["module"] + p)}">{E(p[1:])}</a>'
@@ -807,13 +858,10 @@ def module_page(m):
 def release_line(m, r):
     """One version of the block of versions: the tag, the day it
     appeared here, its slogan, the link to its note or release, and the
-    command for this very version, a template's too: `go get` of that
-    version."""
+    commands of this very version as its file of version carries them, a
+    template's too."""
     tag = f'<a href="{E(r["href"])}">{E(r["tag"])}</a>' if r["href"] else E(r["tag"])
-    if r["main"]:
-        cmd = "".join(f'<div class="command small">go install {E(x)}@{E(r["tag"])}</div>' for x in r["main"])
-    else:
-        cmd = f'<div class="command small">go get {E(r["module"])}@{E(r["tag"])}</div>'
+    cmd = "".join(f'<div class="command small">{E(c)}</div>' for c in r["install"])
     return (f'<li><div>{tag}' + (f' — {E(r["slogan"])}' if r["slogan"] else "") + f'{cmd}</div>'
             f'<span>{day(r["listed"]) or ""}</span></li>')
 

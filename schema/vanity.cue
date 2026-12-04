@@ -90,10 +90,22 @@ import (
 	module!: #Module
 	// The packages main of the module at the tag that a user installs: the
 	// module root and cmd/<name>, full paths, sorted and unique, for
-	// go install <package>@latest. A package main elsewhere (internal/,
+	// go install <package>@<tag> of the card's link. A package main elsewhere (internal/,
 	// a generator, a smoke test) is a tool of the module's own development.
 	// Empty when there is none.
 	main_packages!: #MainPackages & [...=~"^\(regexp.QuoteMeta(module))(/cmd/[A-Za-z0-9~+-][A-Za-z0-9._~+-]*)?$"]
+	// The packages of the module at the tag, full import paths, sorted and
+	// unique, the module root first: the packages of its entry, which the
+	// catalog holds the card to when both are of one version. A page lists
+	// them as they are.
+	packages!: #Packages & [module, ...=~"^\(regexp.QuoteMeta(module))/"]
+	// The card's own link, by the catalog's rule of addresses: what link
+	// prints for the neighbours, the same url and commands. The tag is the
+	// card's, latest for a module without a version.
+	link!: #CardLink & {
+		url!: "https://\(module)/"
+		install!: (#InstallOf & {"module": module, "main": main_packages, at: [if tag != null {tag}, "latest"][0]}).install
+	}
 
 	// What the neighbours told when the card was written: the
 	// links publish took from its input links, cut to the declared fields.
@@ -188,6 +200,41 @@ import (
 // The packages main a user installs, full paths, sorted and unique.
 #MainPackages: [...#Package & !~"/cmd/(testdata|vendor)$"] & list.UniqueItems() & list.IsSorted(list.Ascending)
 
+// The packages of a module, full paths, sorted and unique, at most as many
+// as an entry lists.
+#Packages: [#Package, ...#Package] & list.UniqueItems() & list.IsSorted(list.Ascending) & list.MaxItems(5000)
+
+// --- the link of a card and the commands of a version -------------------
+
+// The link of a card, the shape every hub shares: url, the page of the
+// module in the catalog, and install, the ways to install it, each a whole
+// command line. #Card and #History hold each command to its one form:
+//
+//   url      https://<module path>/
+//   install  go install <package>@<tag>    each package main, in order
+//            go get <module>@<tag>         a module without one
+#CardLink: {
+	url!:     #URL
+	install!: #Commands
+}
+
+// #InstallOf is the commands that install module at at (a tag, or latest
+// for a card without a version) from its packages main: go install of each,
+// in their order, or go get of the module when there is none. Every value
+// it is made of is held to its form first, so a reader of this schema alone
+// may show a command as it is.
+#InstallOf: {
+	module: #Module
+	main: #MainPackages
+	at:   #Tag | "latest"
+	if len(main) == 0 {
+		install: [{id!: "go-get", command!: "go get \(module)@\(at)"}]
+	}
+	if len(main) > 0 {
+		install: [for p in main {id!: "go-install", command!: "go install \(p)@\(at)"}]
+	}
+}
+
 // --- the neighbours -------------------------------------------
 
 // The neighbours the vanity catalog shows and the fields it takes from each.
@@ -196,6 +243,9 @@ import (
 	brew?: {
 		url!:     #LinkURL
 		install?: #Commands
+		// The commands of an installed package by their role: upgrade and
+		// remove, start and stop of a service.
+		life?: [#Life, ...#Life]
 		service?: bool
 	}
 	changelog?: {
@@ -218,7 +268,11 @@ import (
 // the action knows.
 #Commands: [#Command, ...#Command]
 #Command: {
-	id!:      "brew" | "curl" | "go-install" | "go-get" | "claude" | "codex" | "skills" | "binary"
+	id!:      "brew" | "curl" | "wget" | "go-install" | "go-get" | "claude" | "codex" | "skills" | "binary"
+	command!: #Line & strings.MaxRunes(512)
+}
+#Life: {
+	role!:    "upgrade" | "remove" | "start" | "stop"
 	command!: #Line & strings.MaxRunes(512)
 }
 
@@ -263,6 +317,9 @@ import (
 	publisher!:     =~"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+@v\\d+\\.\\d+\\.\\d+$"
 	module!:        #Module
 	main_packages!: #MainPackages & [...=~"^\(regexp.QuoteMeta(module))(/cmd/[A-Za-z0-9~+-][A-Za-z0-9._~+-]*)?$"]
+	// The commands that install exactly this version, in the form of the
+	// card's link.
+	install!: (#InstallOf & {"module": module, "main": main_packages, at: tag}).install
 
 	if published_at == null {
 		slogan!: null
@@ -378,6 +435,16 @@ if regexp.Match("^(.*/)?cards/[a-z0-9-]+(/[a-z0-9-]+)*/index\\.json$", p)
 let e = _entries[c.module]
 if e.version != null && c.tag != null && c.tag == e.version {
 	files: "\(p)": sha!: e.commit
+}
+
+// A card of the version of its entry, or of no version beside an entry of
+// none, lists the packages of that entry: the module and the paths of the
+// entry under it, in the entry's order.
+for p, c in files
+if regexp.Match("^(.*/)?cards/[a-z0-9-]+(/[a-z0-9-]+)*/index\\.json$", p)
+let e = _entries[c.module]
+if (c.tag == null && e.version == null) || (e.version != null && c.tag != null && c.tag == e.version) {
+	files: "\(p)": packages!: [for x in e.packages {"\(e.module)\(x)"}]
 }
 
 for p, c in files
