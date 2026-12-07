@@ -2,11 +2,12 @@
 # Read-only check of go.octolab.org and the catalog after a deploy.
 #
 #   bin/verify-live.sh                     # module roots + delivery + catalog tags
-#   bin/verify-live.sh --packages          # + every package page and the served modules.yml
-#   bin/verify-live.sh --packages --module go.octolab.org/template/module
+#   HUGS=<octolab/hugs checkout> bin/verify-live.sh --packages
+#                                          # + every import page and the served modules.yml
 #
 # Runs bin/verify.py of this checkout against the entries of main (a temporary
-# export, read as data: main's own code never runs), requires the delivery run
+# export, read as data: main's own code never runs; with --packages, Hugs of
+# the checkout HUGS names builds it for the manifest), requires the delivery run
 # of main to be green and the live deployment to be main, and checks the
 # catalog tags <name>--vX.Y.Z: authored by the Releaser App, verified, on main,
 # the entry at the tag holds that name and version; every published version
@@ -41,12 +42,17 @@ while (($#)); do
   case $1 in
     --packages) PACKAGES=(--packages) ;;
     --module) MODS+=(--module "${2:?}"); shift ;;
-    -h | --help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
     *) die "unknown argument $1" ;;
   esac
   shift
 done
 for tool in gh jq git python3; do command -v "${tool}" >/dev/null || die "${tool} is not on PATH"; done
+if ((${#PACKAGES[@]})); then
+  ((${#MODS[@]} == 0)) || die '--packages checks every import page: drop --module'
+  [[ -n ${HUGS:-} && -f ${HUGS}/hub/hugs.mjs ]] || die '--packages needs HUGS, a checkout of octolab/hugs, to build main'
+  command -v node >/dev/null || die 'node is not on PATH'
+fi
 fail=0
 
 section 'delivery'
@@ -90,6 +96,11 @@ else
   warn 'checking the module roots against the local entries'
   root=${ROOT}
   PACKAGES=()
+fi
+if ((${#PACKAGES[@]})); then
+  node "${HUGS}/hub/hugs.mjs" build --root "${root}" --repository "${REPO}" --out "${tmp}/site" \
+    --manifest "${tmp}/manifest.json" >/dev/null || die "Hugs of ${HUGS} does not build main"
+  PACKAGES+=(--manifest "${tmp}/manifest.json")
 fi
 if python3 -B "${ROOT}/bin/verify.py" --root "${root}" --url https://go.octolab.org "${PACKAGES[@]}" "${MODS[@]}" --attempts 3 --delay 20; then
   ok "verify.py --url https://go.octolab.org ${PACKAGES[*]} ${MODS[*]}"

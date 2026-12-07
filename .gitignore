@@ -1,5 +1,5 @@
-/dist/
-/.dist.*/
+/_site/
+/_site.manifest.json
 
 # a local Go workspace, if any, is not part of the catalog
 /go.work

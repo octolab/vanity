@@ -1,6 +1,6 @@
-"""Tests of bin/catalog.py and bin/verify.py: python3 -m unittest discover -s bin/tests."""
+"""Tests of bin/catalog.py, bin/verify.py and bin/pages.py: python3 -m unittest discover -s bin/tests."""
 
-import copy
+import hashlib
 import json
 import os
 import subprocess
@@ -14,7 +14,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import catalog  # noqa: E402
 import verify  # noqa: E402
 
-ROOT_ENTRY = catalog.entry(
+KEYS = ("schema", "name", "module", "repository", "branch", "visibility", "scope", "packages", "topics", "version",
+        "commit")
+
+
+def entry(**fields):
+    """An entry with its keys in canonical order."""
+    return {"schema": 1, **{key: fields[key] for key in KEYS[1:]}}
+
+
+def canonical(value):
+    """Canonical bytes: two-space JSON, ASCII only, a trailing newline."""
+    return (json.dumps(value, indent=2, ensure_ascii=True) + "\n").encode("ascii")
+
+
+def write_entry(root, value):
+    path = Path(root) / catalog.entry_path(value["module"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(canonical(value))
+
+
+ROOT_ENTRY = entry(
     module="go.octolab.org",
     name="pkg",
     repository="https://github.com/octolab/pkg",
@@ -26,7 +46,7 @@ ROOT_ENTRY = catalog.entry(
     version="v0.12.2",
     commit="48e3b73f67d1e6d3f87b8e8862e03cb6e91c4d2a",
 )
-TOOL_ENTRY = catalog.entry(
+TOOL_ENTRY = entry(
     module="go.octolab.org/toolset/indexit",
     name="indexit",
     repository="https://github.com/octopot/indexit",
@@ -52,7 +72,7 @@ class Catalog(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         for e in (ROOT_ENTRY, TOOL_ENTRY):
-            catalog.write_entry(self.root, e)
+            write_entry(self.root, e)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -63,170 +83,29 @@ class Catalog(unittest.TestCase):
         if isinstance(value, bytes):
             target.write_bytes(value)
         else:
-            target.write_bytes(catalog.canonical(value))
+            target.write_bytes(canonical(value))
 
     def errors(self, **kw):
         return catalog.check(self.root, **kw)
 
     def mutated(self, **changes):
-        e = copy.deepcopy(TOOL_ENTRY)
-        e.update(changes)
-        return e
+        return {**TOOL_ENTRY, **changes}
 
     def assertRejected(self, needle, **kw):
         errors = self.errors(**kw)
         self.assertTrue(any(needle in e for e in errors), f"{needle!r} not in {errors}")
 
-    def test_valid(self):
+    def test_nothing_written_by_a_publisher_passes(self):
         self.assertEqual(self.errors(), [])
-
-    def test_canonical_bytes(self):
-        data = catalog.canonical(TOOL_ENTRY)
-        self.assertTrue(data.startswith(b'{\n  "schema": 1,\n  "name": "indexit",\n  "module": "go.octolab.org/toolset/indexit",\n'))
-        self.assertTrue(data.endswith(b'"commit": "cbc7add36a6b87e57f0ee412626d91dd2d51d262"\n}\n'))
-        self.assertIn(b'"topics": [],', data)
-
-    def test_rejects_non_canonical_bytes(self):
-        path = "modules/go.octolab.org/toolset/indexit.json"
-        self.put(path, json.dumps(TOOL_ENTRY).encode())
-        self.assertRejected("canonical form")
-
-    def test_rejects_non_ascii(self):
-        path = "modules/go.octolab.org/toolset/indexit.json"
-        self.put(path, catalog.canonical(TOOL_ENTRY).replace(b"indexit", "indexét".encode(), 1))
-        self.assertRejected("not ASCII JSON")
-
-    def test_rejects_wrong_path(self):
-        self.put("modules/go.octolab.org/toolset/other.json", self.mutated(name="other"))
-        self.assertRejected("belongs in modules/go.octolab.org/toolset/indexit.json")
-
-    def test_rejects_foreign_files(self):
-        self.put("modules/README.md", b"hi\n")
-        self.assertRejected("only entries")
-
-    def test_rejects_symlink(self):
-        (self.root / "modules/link.json").symlink_to(self.root / "modules/go.octolab.org.json")
-        self.assertRejected("symbolic links")
-
-    def test_rejects_key_order_and_extra_keys(self):
-        e = self.mutated()
-        e["extra"] = 1
-        self.put("modules/go.octolab.org/toolset/indexit.json", e)
-        self.assertRejected("keys must be exactly")
-        e = {k: TOOL_ENTRY[k] for k in reversed(catalog.KEYS)}
-        self.put("modules/go.octolab.org/toolset/indexit.json", e)
-        self.assertRejected("keys must be exactly")
-
-    def test_rejects_bad_fields(self):
-        cases = {
-            "schema must be": dict(schema=2),
-            "schema must be ": dict(schema=1.0),
-            "is not a module path": dict(module="go.octolab.org/Toolset/x"),
-            "name": dict(name="Index_It"),
-            "name 'a//b'": dict(name="a//b"),
-            "name '/a'": dict(name="/a"),
-            "name 'a/'": dict(name="a/"),
-            "name 'a--b'": dict(name="a--b"),
-            "name 'toolset/Tablo'": dict(name="toolset/Tablo"),
-            "repository": dict(repository="https://github.com/octopot/indexit.git"),
-            "branch": dict(branch="-x"),
-            "visibility": dict(visibility="secret"),
-            "scope must be": dict(scope="some"),
-            'start with ""': dict(packages=["/cmd"]),
-            "unique and sorted": dict(packages=["", "/b", "/a"]),
-            "publishable": dict(packages=["", "/internal/testdata"]),
-            "scope root": dict(scope="root"),
-            "topics must be unique": dict(topics=["b", "a"]),
-            "GitHub topics": dict(topics=["Go"]),
-            "stable vX.Y.Z": dict(version="v1.0.0-rc1"),
-            "needs the module path": dict(version="v2.0.0"),
-            "full lowercase SHA-1": dict(commit="ABC"),
-        }
-        path = "modules/go.octolab.org/toolset/indexit.json"
-        for needle, change in cases.items():
-            with self.subTest(needle):
-                e = self.mutated(**change)
-                self.put(path, e if "module" not in change else e)
-                self.assertRejected(needle)
-        self.put(path, TOOL_ENTRY)
-        self.assertEqual(self.errors(), [])
-
-    def test_rejects_hidden_and_underscore_segments(self):
-        path = "modules/go.octolab.org/toolset/indexit.json"
-        for p in ("/.git", "/_x", "/a/..", "/vendor/x", "/a b"):
-            with self.subTest(p):
-                self.put(path, self.mutated(packages=sorted({"", p})))
-                self.assertRejected("publishable")
-
-    def test_rejects_paths_reserved_for_files_of_the_site(self):
-        self.put("modules/go.octolab.org/og.png.json", self.mutated(module="go.octolab.org/og.png", name="og"))
-        self.assertRejected("/og.png is a file of the site")
-        (self.root / "modules/go.octolab.org/og.png.json").unlink()
-        self.put("modules/go.octolab.org.json", {**ROOT_ENTRY, "packages": ["", "/errors", "/modules.yml"]})
-        self.assertRejected("package '/modules.yml': /modules.yml is a file of the site")
-        self.put("modules/go.octolab.org.json", {**ROOT_ENTRY, "packages": ["", "/Index.html", "/errors"]})
-        self.assertRejected("package '/Index.html': /Index.html is a file of the site")
-        self.put("modules/go.octolab.org.json", ROOT_ENTRY)
-        self.put("modules/go.octolab.org/toolset/indexit.json", self.mutated(packages=["", "/index.html"]))
-        self.assertRejected("package '/index.html': index.html is the file of every page")
-        self.put("modules/go.octolab.org/toolset/indexit.json", TOOL_ENTRY)
-        self.put("modules/go.octolab.org/toolset/indexit/index.html.json",
-                 self.mutated(module="go.octolab.org/toolset/indexit/index.html", name="index"))
-        self.assertRejected("index.html is the file of every page")
-        (self.root / "modules/go.octolab.org/toolset/indexit/index.html.json").unlink()
-        self.put("modules/go.octolab.org/toolset/indexit.json", self.mutated(packages=["", "/" + "a" * 300]))
-        self.assertRejected("longer than 100 bytes")
-
-    def test_major_version_suffix(self):
-        path = "modules/go.octolab.org/toolset/indexit/v2.json"
-        e = self.mutated(module="go.octolab.org/toolset/indexit/v2", name="indexit-v2",
-                         packages=[""], version="v2.1.0")
-        self.put(path, e)
-        self.assertEqual(self.errors(), [])
-        self.put(path, {**e, "version": "v3.0.0"})
-        self.assertRejected("does not match the major version suffix")
-        (self.root / path).unlink()
-        self.put("modules/go.octolab.org/toolset/indexit/v1.json",
-                 self.mutated(module="go.octolab.org/toolset/indexit/v1", name="indexit-v1", packages=[""]))
-        self.assertRejected("/v2 or higher")
-
-    def test_s2_root_required(self):
-        (self.root / "modules/go.octolab.org.json").unlink()
-        self.assertRejected("S2")
-
-    def test_s3_disjoint_packages(self):
-        self.put("modules/go.octolab.org/toolset/indexit/internal.json", catalog.entry(
-            **{**{k: TOOL_ENTRY[k] for k in catalog.KEYS[1:]},
-               "module": "go.octolab.org/toolset/indexit/internal", "name": "internal", "packages": [""]}))
-        self.assertRejected("S3: go.octolab.org/toolset/indexit/internal")
-
-    def test_s5_parent_page_of_another_package(self):
-        self.put("modules/go.octolab.org/toolset/indexit/cmd.json", catalog.entry(
-            **{**{k: TOOL_ENTRY[k] for k in catalog.KEYS[1:]},
-               "module": "go.octolab.org/toolset/indexit/cmd", "name": "cmd",
-               "repository": "https://github.com/octopot/cmd", "packages": ["", "/indexit/new"]}))
-        self.assertRejected("S5: go.octolab.org/toolset/indexit/cmd renders go.octolab.org/toolset/indexit/cmd/indexit")
-
-    def test_names_with_segments(self):
-        for name in ("toolset/indexit", "a/b-c/d1"):
-            self.put("modules/go.octolab.org/toolset/indexit.json", self.mutated(name=name))
-            self.assertEqual(self.errors(), [], name)
-        self.put("modules/go.octolab.org/toolset/indexit.json", self.mutated(name="a/" + "b" * 63))
-        self.assertRejected("at most 64 characters")
-
-    def test_s4_unique_names(self):
-        self.put("modules/go.octolab.org/toolset/indexit.json", self.mutated(name="pkg"))
-        self.assertRejected("S4: name pkg")
 
     def test_progress_counts_seeds(self):
-        entries, errors = catalog.load(self.root)
-        self.assertEqual(errors, [])
-        self.assertEqual(catalog.progress(entries), (1, 2, ["indexit"]))
-        self.assertEqual(catalog.progress_text(entries), "Self-published: 1 of 2 modules; on seeds: 1 (indexit)")
+        found = catalog.entries(self.root)
+        self.assertEqual(catalog.progress(found), (1, 2, ["indexit"]))
+        self.assertEqual(catalog.progress_text(found), "Self-published: 1 of 2 modules; on seeds: 1 (indexit)")
         self.put(catalog.entry_path(TOOL_ENTRY["module"]), self.mutated(version="v0.4.1"))
-        entries, _ = catalog.load(self.root)
-        self.assertEqual(catalog.progress_text(entries), "Self-published: 2 of 2 modules; on seeds: 0")
-        self.assertEqual(catalog.progress_summary(entries),
+        found = catalog.entries(self.root)
+        self.assertEqual(catalog.progress_text(found), "Self-published: 2 of 2 modules; on seeds: 0")
+        self.assertEqual(catalog.progress_summary(found),
                          "### Catalog: self-publishing\n\n**2 of 2** modules publish themselves; **0** still on seeds (`version: null`).\n")
 
     def test_cli_progress_appends_the_summary(self):
@@ -242,33 +121,45 @@ class Catalog(unittest.TestCase):
         self.assertIn("**1 of 2** modules publish themselves; **1** still on seeds", text)
         self.assertIn("`indexit`", text)
 
-    def test_cli_progress_refuses_an_invalid_catalog(self):
-        self.put("modules/stray.txt", b"x")
-        result = subprocess.run(
-            ["python3", "-I", str(Path(catalog.__file__)), "--root", str(self.root), "progress"],
-            capture_output=True, text=True)
+    def test_cli_progress_refuses_a_folder_without_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                ["python3", "-I", str(Path(catalog.__file__)), "--root", tmp, "progress"],
+                capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
 
-    def test_manifest_format(self):
-        entries, _ = catalog.load(self.root)
-        text = catalog.manifest(entries)
-        self.assertIn(
-            "- prefix: go.octolab.org/toolset/indexit\n"
-            "  import:\n"
-            "    - url: https://github.com/octopot/indexit\n"
-            "      vcs: git\n"
-            "      source:\n"
-            "        url:  https://github.com/octopot/indexit\n"
-            "        dir:  https://github.com/octopot/indexit/tree/main{/dir}\n"
-            "        file: https://github.com/octopot/indexit/blob/main{/dir}/{file}#L{line}\n"
-            "  packages:\n"
-            "    - go.octolab.org/toolset/indexit\n"
-            "    - go.octolab.org/toolset/indexit/cmd/indexit\n"
-            "    - go.octolab.org/toolset/indexit/internal\n"
-            "  tags: [  ]\n", text)
-        self.assertTrue(text.startswith("- prefix: go.octolab.org\n"))
-        self.assertIn("  tags: [ go, octolab ]\n", text)
+
+class Paths(unittest.TestCase):
+    """The rule of the showcase for the paths of modules and packages."""
+
+    def test_lengths_and_names_kept_free(self):
+        host = "go.octolab.org"
+        self.assertIsNone(catalog.reserved_problem("go.octolab.org/toolset/indexit", host))
+        self.assertIsNone(catalog.reserved_problem("go.octolab.org", host))
+        for path in ("go.octolab.org/robots.txt", "go.octolab.org/OG.png/x", "go.octolab.org/404"):
+            with self.subTest(path):
+                self.assertIn("keeps at its root", catalog.reserved_problem(path, host))
+        self.assertIn("longer than", catalog.reserved_problem("go.octolab.org/" + "a" * 101, host))
+        self.assertIn("longer than", catalog.reserved_problem("go.octolab.org" + "/abc" * 100, host))
+        self.assertIn("keeps at its root", catalog.reserved_problem("go.octolab.org/_HUB", host, {"_hub"}))
+
+    def test_names_of_the_build_come_from_its_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_entry(root, ROOT_ENTRY)
+            write_entry(root, {**TOOL_ENTRY, "module": "go.octolab.org/_Hub", "packages": [""]})
+            (root / "hugs.json").write_text('{"schema": 1, "type": "vanity", "site": "https://go.octolab.org"}\n')
+            manifest = root / "manifest.json"
+            site = "https://go.octolab.org"
+            manifest.write_text(json.dumps({f"{site}/{p}": "x" for p in (
+                "index.html", "errors/index.html", "_hub/kit.css", "_Hub/index.html", "modules.yml", "CNAME")}))
+            own = catalog.own_names(manifest, site, catalog.entries(root))
+            self.assertEqual(own, {"index.html", "_hub", "modules.yml", "cname"})
+            errors = catalog.path_problems(root, own)
+            self.assertEqual(errors, ["modules/go.octolab.org/_Hub.json: /_Hub takes a name the site keeps at its root, "
+                                      "not a module path"])
+            self.assertEqual(catalog.path_problems(root), [])
 
 
 class Untrusted(Catalog):
@@ -326,14 +217,22 @@ class Untrusted(Catalog):
         t = self.publish(self.mutated(repository="https://github.com/octolab/indexit", version="v0.5.0"))
         self.assertEqual(self.errors(paths=[self.path], transitions=[t]), [])
 
-    def test_rejects_paths_outside_modules_and_cards(self):
+    def test_rejects_paths_outside_modules_catalog_and_history(self):
         for path in ("bin/catalog.py", "Makefile", "modules/x.txt", ".github/workflows/cd.urls.yml",
-                     "cards/indexit/other.json", "cards/Indexit/index.json", "schema/vanity.cue",
+                     "catalog/indexit/other.json", "catalog/Indexit/index.json", "hugs.json",
+                     "cards/indexit/index.json",
                      "history/indexit/latest.json", "history/indexit/v0.4.json", "history/indexit/v0.4.2.txt"):
             with self.subTest(path):
                 self.assertRejected("and history/<name>/<tag>.json only", paths=[path])
                 self.assertRejected("and history/<name>/<tag>.json only",
                                     transitions=[("a" * 40, path)])
+
+    def test_rejects_an_entry_that_does_not_read_as_one(self):
+        t = self.publish(b"{", self.path)
+        self.assertRejected("not an entry", paths=[self.path], transitions=[t])
+        path = "modules/go.octolab.org/toolset/other.json"
+        t = self.publish(self.mutated(name="other"), path)
+        self.assertRejected("belongs in modules/go.octolab.org/toolset/indexit.json", transitions=[t])
 
     def card(self, name="indexit", repository_id=1):
         return (json.dumps({"schema": 1, "repository_id": repository_id, "project": {"name": name}},
@@ -343,21 +242,21 @@ class Untrusted(Catalog):
         return (json.dumps({"schema": 1, "repository_id": repository_id, "tag": tag}, indent=2) + "\n").encode()
 
     def test_a_file_of_version_passes_with_its_record(self):
-        card = self.publish(self.card(), "cards/indexit/index.json")
+        card = self.publish(self.card(), "catalog/indexit/index.json")
         t = self.publish(self.version(), "history/indexit/v0.4.2.json")
         self.assertEqual(self.errors(paths=[card[1], t[1]], transitions=[card, t]), [])
 
     def test_rejects_a_file_of_version_of_another_repository_or_tag(self):
-        self.publish(self.card(), "cards/indexit/index.json")
+        self.publish(self.card(), "catalog/indexit/index.json")
         t = self.publish(self.version(repository_id=666), "history/indexit/v0.4.2.json")
         self.assertRejected("repository_id is not 1, the record's", paths=[t[1]], transitions=[t])
         t = self.publish(self.version(tag="v0.4.1"), "history/indexit/v0.4.2.json")
         self.assertRejected("tag is not v0.4.2", paths=[t[1]], transitions=[t])
         t = self.publish(self.version(), "history/ghost/v0.4.2.json")
-        self.assertRejected("no valid record cards/ghost/index.json", paths=[t[1]], transitions=[t])
+        self.assertRejected("no valid record catalog/ghost/index.json", paths=[t[1]], transitions=[t])
 
     def test_a_file_of_version_follows_pub_vanity(self):
-        self.publish(self.card(), "cards/indexit/index.json")
+        self.publish(self.card(), "catalog/indexit/index.json")
         t = self.publish(self.version(repository_id=2), "history/indexit/v0.4.2.json")
         with mock.patch.dict(os.environ, {"PUB_VANITY": json.dumps({"indexit": 2})}):
             self.assertEqual(self.errors(paths=[t[1]], transitions=[t]), [])
@@ -366,7 +265,7 @@ class Untrusted(Catalog):
 
     def test_rejects_deletion_of_a_file_of_version(self):
         path = "history/indexit/v0.4.2.json"
-        self.publish(self.card(), "cards/indexit/index.json")
+        self.publish(self.card(), "catalog/indexit/index.json")
         self.publish(self.version(), path)
         (self.root / path).unlink()
         t = (self.commit("revoke is the maintainer's"), path)
@@ -374,10 +273,10 @@ class Untrusted(Catalog):
         self.assertRejected("may not delete a file of version", transitions=[t])
 
     def test_the_history_of_a_module_gone_private_goes_with_its_card(self):
-        path, card = "history/indexit/v0.4.2.json", "cards/indexit/index.json"
+        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
         self.publish(self.card(), card)
         self.publish(self.version(), path)
-        catalog.write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
+        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
         (self.root / card).unlink()
         (self.root / path).unlink()
         c = self.commit("publish: private")
@@ -386,14 +285,14 @@ class Untrusted(Catalog):
 
     def test_private_and_back_between_two_deployments(self):
         # each deletion is judged in its own commit, not by the end state
-        path, card = "history/indexit/v0.4.2.json", "cards/indexit/index.json"
+        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
         self.publish(self.card(), card)
         self.publish(self.version(), path)
-        catalog.write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
+        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
         (self.root / card).unlink()
         (self.root / path).unlink()
         gone = self.commit("publish: private")
-        catalog.write_entry(self.root, TOOL_ENTRY)
+        write_entry(self.root, TOOL_ENTRY)
         self.put(card, self.card())
         self.put(path, self.version())
         back = self.commit("publish: public again")
@@ -402,40 +301,40 @@ class Untrusted(Catalog):
 
     def test_rejects_deletion_of_a_file_of_version_while_the_card_stays(self):
         path = "history/indexit/v0.4.2.json"
-        self.publish(self.card(), "cards/indexit/index.json")
+        self.publish(self.card(), "catalog/indexit/index.json")
         self.publish(self.version(), path)
-        catalog.write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
+        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
         (self.root / path).unlink()
         c = self.commit("publish: private, the card kept")
         self.assertRejected("is still there", paths=[path], transitions=[(c, self.path), (c, path)])
 
     def test_rejects_deletion_of_a_file_of_version_of_another_repository(self):
-        path, card = "history/indexit/v0.4.2.json", "cards/indexit/index.json"
+        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
         self.publish(self.card(), card)
         self.publish(self.version(repository_id=666), path)  # put there by the maintainer, say
-        catalog.write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
+        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
         (self.root / card).unlink()
         (self.root / path).unlink()
         c = self.commit("publish: private")
         self.assertRejected("not 1", paths=[path], transitions=[(c, self.path), (c, card), (c, path)])
 
     def test_a_card_and_its_picture_pass(self):
-        path, thumb = "cards/indexit/index.json", "cards/indexit/thumb.png"
+        path, thumb = "catalog/indexit/index.json", "catalog/indexit/thumb.png"
         self.put(thumb, b"\x89PNG")
         t = self.publish(self.card(), path)
         self.assertEqual(self.errors(paths=[path, thumb], transitions=[t, (t[0], thumb)]), [])
-        t = self.publish(self.card(name="ecosystem/tablo"), "cards/ecosystem/tablo/index.json")
+        t = self.publish(self.card(name="ecosystem/tablo"), "catalog/ecosystem/tablo/index.json")
         self.assertEqual(self.errors(paths=[t[1]], transitions=[t]), [])
 
     def test_describe_may_drop_a_card(self):
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         (self.root / path).unlink()
         t = (self.commit("the module is no longer public"), path)
         self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
 
     def test_rejects_another_repository_for_a_card(self):
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         t = self.publish(self.card(repository_id=666), path)
         self.assertRejected("may not change repository_id (1, 666", paths=[path], transitions=[t])
@@ -445,7 +344,7 @@ class Untrusted(Catalog):
 
     def test_rejects_a_new_id_after_a_deletion(self):
         # two commits of one push: drop the card, write it again for another repository
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         (self.root / path).unlink()
         t = (self.commit("drop"), path)
@@ -454,7 +353,7 @@ class Untrusted(Catalog):
 
     def test_rejects_a_new_id_after_a_deployed_deletion(self):
         # the deletion was deployed: only the new card is in the range judged
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         (self.root / path).unlink()
         self.commit("drop, deployed")
@@ -468,7 +367,7 @@ class Untrusted(Catalog):
 
     def test_pub_vanity_moved_after_describe_wrote_the_old_id(self):
         # describe wrote the old id, the owner moved the registry, publish wrote the new one
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         t = self.publish(self.card(repository_id=1), path)
         u = self.publish(self.card(repository_id=2), path)
@@ -476,7 +375,7 @@ class Untrusted(Catalog):
             self.assertEqual(self.errors(paths=[path], transitions=[t, u]), [])
 
     def test_pub_vanity_gives_no_new_card_to_a_name_it_does_not_admit(self):
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         t = self.publish(self.card(), path)
         with mock.patch.dict(os.environ, {"PUB_VANITY": '{"pulse": 3}'}):
             self.assertRejected("a new card of a name PUB_VANITY does not admit", paths=[path], transitions=[t])
@@ -484,7 +383,7 @@ class Untrusted(Catalog):
             self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
 
     def test_pub_vanity_admits_names_and_the_one_new_id(self):
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         self.publish(self.card(), path)
         t = self.publish(self.card(repository_id=2), path)
         with mock.patch.dict(os.environ, {"PUB_VANITY": '{"indexit": 2}'}):
@@ -499,7 +398,7 @@ class Untrusted(Catalog):
             self.assertEqual(self.errors(paths=[path], transitions=[u]), [])
 
     def test_rejects_a_card_out_of_its_place(self):
-        path = "cards/indexit/index.json"
+        path = "catalog/indexit/index.json"
         t = self.publish(self.card(name="maintainer"), path)
         self.assertRejected("project.name is not indexit", paths=[path], transitions=[t])
         t = self.publish(b"{", path)
@@ -609,9 +508,8 @@ class Verify(unittest.TestCase):
                           "go.octolab.org/toolset/indexit", self.modules)
 
     def test_explicit_owner_wins_over_longest_prefix(self):
-        nested = catalog.entry(**{**{k: TOOL_ENTRY[k] for k in catalog.KEYS[1:]},
-                                  "module": "go.octolab.org/toolset/indexit/cmd", "name": "cmd",
-                                  "repository": "https://github.com/octopot/cmd", "packages": [""]})
+        nested = {**TOOL_ENTRY, "module": "go.octolab.org/toolset/indexit/cmd", "name": "cmd",
+                  "repository": "https://github.com/octopot/cmd", "packages": [""]}
         modules = {**self.modules, nested["module"]: nested}
         pages = verify.pages_of(modules)
         self.assertEqual(pages["go.octolab.org/toolset/indexit/cmd/indexit"], "go.octolab.org/toolset/indexit")
@@ -624,7 +522,7 @@ class Verify(unittest.TestCase):
             root = Path(tmp)
             git(root, "init", "-q", "-b", "main")
             for e in self.modules.values():
-                catalog.write_entry(root, e)
+                write_entry(root, e)
             git(root, "add", "-A")
             git(root, "commit", "-q", "-m", "before")
             previous = verify.previous_entries(root, "HEAD")
@@ -632,77 +530,151 @@ class Verify(unittest.TestCase):
             removed = set(verify.pages_of(previous)) - set(verify.pages_of(now))
             self.assertEqual(removed, {"go.octolab.org/errors", "go.octolab.org/sync"})
 
+    def build(self, d, pages=None, extra=()):
+        """A build of self.modules in d as Hugs lays it out, and its manifest."""
+        pages = pages if pages is not None else sorted(verify.pages_of(self.modules))
+        for package in pages:
+            module = verify.owner(package, self.modules)
+            e = self.modules[module]
+            rel = package[len("go.octolab.org"):].lstrip("/")
+            (d / rel).mkdir(parents=True, exist_ok=True)
+            (d / rel / "index.html").write_text(self.page(package, e["module"], e["repository"], e["branch"]))
+        (d / "modules.yml").write_text("- prefix: go.octolab.org\n")
+        (d / "404.html").write_text("<p>not found</p>")
+        (d / "_hub").mkdir(exist_ok=True)
+        (d / "_hub/index.html").write_text("<p>the site's own</p>")
+        for path in extra:
+            (d / path).parent.mkdir(parents=True, exist_ok=True)
+            (d / path).write_text("x")
+        return {p.relative_to(d).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in d.rglob("*") if p.is_file()}
+
     def test_local_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            for e in self.modules.values():
-                for p in e["packages"]:
-                    package = e["module"] + p
-                    rel = package[len("go.octolab.org"):].lstrip("/")
-                    (d / rel).mkdir(parents=True, exist_ok=True)
-                    (d / rel / "index.html").write_text(
-                        self.page(package, e["module"], e["repository"], e["branch"]))
-            (d / "toolset/indexit/cmd").mkdir(exist_ok=True)
-            (d / "toolset/indexit/cmd/index.html").write_text(self.page("go.octolab.org/toolset/indexit/cmd"))
-            verify.local(d, self.modules)
+            files = self.build(d)
+            verify.local(d, self.modules, files, "go.octolab.org")
             (d / "toolset/indexit/stray").mkdir()
             (d / "toolset/indexit/stray/index.html").write_text(self.page("go.octolab.org/toolset/indexit/stray"))
+            with self.assertRaisesRegex(ValueError, "outside the manifest"):
+                verify.local(d, self.modules, files, "go.octolab.org")
+            stray = {**files, "toolset/indexit/stray/index.html": hashlib.sha256(
+                (d / "toolset/indexit/stray/index.html").read_bytes()).hexdigest()}
             with self.assertRaisesRegex(ValueError, "outside the catalog"):
-                verify.local(d, self.modules)
+                verify.local(d, self.modules, stray, "go.octolab.org")
             (d / "toolset/indexit/stray/index.html").unlink()
+            (d / "toolset/indexit/internal/index.html").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "differ from the manifest"):
+                verify.local(d, self.modules, files, "go.octolab.org")
             (d / "toolset/indexit/internal/index.html").unlink()
+            with self.assertRaisesRegex(ValueError, "missing from"):
+                verify.local(d, self.modules, files, "go.octolab.org")
+            del files["toolset/indexit/internal/index.html"]
             with self.assertRaisesRegex(ValueError, "without a page"):
-                verify.local(d, self.modules)
+                verify.local(d, self.modules, files, "go.octolab.org")
 
-    def test_local_tree_with_the_catalog_page(self):
+    def test_local_tree_needs_every_directory_and_modules_yml(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            catalog.render(list(self.modules.values()), d)
-            (d / "_not-found").mkdir()
-            (d / "_not-found/index.html").write_text("<p>not found</p>")
-            with self.assertRaisesRegex(ValueError, "outside the catalog"):
-                verify.local(d, self.modules)
-            with self.assertRaisesRegex(ValueError, "404.html"):
-                verify.local(d, self.modules, catalog_page=True)
-            (d / "404.html").write_text("<p>not found</p>")
-            verify.local(d, self.modules, catalog_page=True)
+            pages = [p for p in verify.pages_of(self.modules) if p != "go.octolab.org/toolset/indexit/cmd"]
+            files = self.build(d, pages)
+            with self.assertRaisesRegex(ValueError, "without a page: go.octolab.org/toolset/indexit/cmd"):
+                verify.local(d, self.modules, files, "go.octolab.org")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            files = self.build(d)
+            (d / "modules.yml").unlink()
+            del files["modules.yml"]
+            with self.assertRaisesRegex(ValueError, "no modules.yml"):
+                verify.local(d, self.modules, files, "go.octolab.org")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            files = self.build(d)
+            (d / "404.html").unlink()
+            del files["404.html"]
+            with self.assertRaisesRegex(ValueError, "no 404.html"):
+                verify.local(d, self.modules, files, "go.octolab.org")
+
+    def test_entries_refuse_a_symbolic_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_entry(root, ROOT_ENTRY)
+            (root / "modules/go.octolab.org").mkdir()
+            (root / "modules/go.octolab.org/link.json").symlink_to(root / "modules/go.octolab.org.json")
+            with self.assertRaisesRegex(ValueError, "symbolic links"):
+                verify.entries(root)
+
+    def test_read_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "manifest.json")
+            path.write_text(json.dumps({"https://go.octolab.org/index.html": "a", "https://go.octolab.org/_hub/x": "b"}))
+            self.assertEqual(verify.read_manifest(path, "https://go.octolab.org"), {"index.html": "a", "_hub/x": "b"})
+            with self.assertRaisesRegex(ValueError, "not an address of"):
+                verify.read_manifest(path, "https://go.example.org")
+            self.assertEqual(verify.page_paths({"index.html": "a", "_hub/index.html": "b", "x/y/index.html": "c",
+                                                "modules.yml": "d"}, "go.octolab.org"),
+                             {"go.octolab.org": "index.html", "go.octolab.org/x/y": "x/y/index.html"})
+
+    def test_cli_verify_a_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for e in self.modules.values():
+                write_entry(root, e)
+            (root / "hugs.json").write_text('{"schema": 1, "type": "vanity", "site": "https://go.octolab.org"}\n')
+            work = root / "_site"
+            work.mkdir()
+            files = self.build(work)
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({f"https://go.octolab.org/{p}": h for p, h in files.items()}))
+            run = ["python3", "-I", str(Path(verify.__file__)), "--root", str(root), str(work)]
+            result = subprocess.run(run, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--manifest is required", result.stderr)
+            result = subprocess.run([*run, "--manifest", str(manifest)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Verified 10 files of the manifest, 2 module roots, 6 packages and 7 pages\n")
 
 
 class Pages(unittest.TestCase):
     """bin/pages.py: the smoke test of the live catalog page, offline parts."""
 
-    def test_a_row_per_described_module(self):
+    def test_the_files_the_index_loads(self):
         sys.path.insert(0, str(Path(catalog.__file__).parent))
         import pages
-        models = [{"module": "go.octolab.org/a", "anchor": "a", "place": "catalog"},
-                  {"module": "go.octolab.org/b", "anchor": "b", "place": "earlier"},
-                  {"module": "go.octolab.org/c", "anchor": "c", "place": "private"}]
-        page = '<article class="row" id="a"></article><article class="row" id="b"></article>'
-        self.assertEqual(pages.row_errors(page, models, "https://go.octolab.org/"), [])
-        self.assertEqual(len(pages.row_errors(page.replace('id="b"', ""), models, "https://go.octolab.org/")), 1)
+        page = (b'<link rel="stylesheet" href="_hub/kit/kit.css"><link rel="icon" href="/_hub/icon.png">'
+                b'<link rel="alternate" href="index.md"><link rel="canonical" href="https://go.octolab.org/">'
+                b'<script src="https://cdn.example/x.js"></script><img src="./_hub/a.webp">')
+        self.assertEqual(pages.local_loads(page, "https://go.octolab.org/"),
+                         ["_hub/a.webp", "_hub/icon.png", "_hub/kit/kit.css", "index.html", "index.md"])
 
-    def test_the_versions_of_this_checkout(self):
+    def test_smoke_against_the_manifest(self):
         sys.path.insert(0, str(Path(catalog.__file__).parent))
         import pages
-        models = [{"module": "go.octolab.org/a", "anchor": "a", "place": "catalog", "version": "v1.2.0"},
-                  {"module": "go.octolab.org/b", "anchor": "b", "place": "catalog", "version": None}]
-        page = ('<article class="row" id="a"><span class="version"><a href="x">v1.2.0</a></span></article>'
-                '<article class="row" id="b"></article>')
-        site = "https://go.octolab.org/"
-        self.assertEqual(pages.version_errors(page, models, site), [])
-        self.assertIn("older than the catalog", pages.version_errors(page.replace("v1.2.0", "v1.1.0"), models, site)[0])
-        # without a link, with its day; a longer version is not this one
-        for shown in ("v1.2.0", "v1.2.0 · 17 Nov 2026", '<a href="x">v1.2.0</a> · 17 Nov 2026'):
-            with self.subTest(shown):
-                row = f'<article class="row" id="a"><span class="version">{shown}</span></article>'
-                self.assertEqual(pages.version_errors(row, models[:1], site), [])
-        row = '<article class="row" id="a"><span class="version">v1.2.0-rc.1 · 17 Nov 2026</span></article>'
-        self.assertEqual(len(pages.version_errors(row, models[:1], site)), 1)
-        # the root module folds its versions into its row: they are not its version
-        row = ('<article class="row" id="a"><details class="row-versions"><summary>Versions (2)</summary>'
-               '<ul class="releases versions"><li><div>v1.2.0</div><span></span></li></ul></details>'
-               '<div class="row-side"><span class="version">v1.1.0 · 17 Nov 2026</span></div></article>')
-        self.assertEqual(len(pages.version_errors(row, models[:1], site)), 1)
+        site = "https://example.org/"
+        served = {site: b'<link rel="stylesheet" href="_hub/kit.css">', f"{site}modules.yml": b"- prefix: x\n",
+                  f"{site}_hub/kit.css": b"body{}"}
+        manifest = {"index.html": pages.digest(served[site]), "modules.yml": pages.digest(served[f"{site}modules.yml"]),
+                    "_hub/kit.css": pages.digest(served[f"{site}_hub/kit.css"])}
+
+        def fake(url, method="GET"):
+            if url in served:
+                return 200, "text/html", None, served[url]
+            return 404, "text/html", None, b""
+
+        original = pages.probe
+        pages.probe = fake
+        try:
+            self.assertEqual(pages.smoke_once(site, {}, "missing", manifest), [])
+            self.assertEqual(pages.smoke_once(site, {}, "missing"), [])
+            manifest["404.html"] = pages.digest(b"<p>the site's own 404</p>")
+            self.assertIn("not the 404.html of this build", pages.smoke_once(site, {}, "missing", manifest)[0])
+            del manifest["404.html"]
+            served[f"{site}_hub/kit.css"] = b"older"
+            self.assertIn("not the file of this build", pages.smoke_once(site, {}, "missing", manifest)[0])
+            served[site] = b"<p>an older index</p>"
+            self.assertIn("older than the catalog", pages.smoke_once(site, {}, "missing", manifest)[0])
+        finally:
+            pages.probe = original
 
     def test_the_pinning_of_actions(self):
         sys.path.insert(0, str(Path(catalog.__file__).parent))
@@ -756,14 +728,14 @@ class Pages(unittest.TestCase):
 
         def fake(url, method="GET"):
             seen.append(url)
-            if url == "https://example.org/":
-                return 200, "text/html", None, "<html></html>"
-            return 404, "text/html", None, "/_hub/style.css"
+            if url in ("https://example.org/", "https://example.org/modules.yml"):
+                return 200, "text/html", None, b"<html></html>"
+            return 404, "text/html", None, b""
 
         original = pages.probe
         pages.probe = fake
         try:
-            pages.smoke_once("https://example.org/", [], {}, "vanity-probe-of-a-missing-package-1")
+            self.assertEqual(pages.smoke_once("https://example.org/", {}, "vanity-probe-of-a-missing-package-1"), [])
         finally:
             pages.probe = original
         self.assertIn("https://example.org/vanity-probe-of-a-missing-package-1/", seen)
@@ -781,95 +753,6 @@ class Pages(unittest.TestCase):
         unknown = {k: v for k, v in good.items() if k != "https_enforced"}
         self.assertEqual(pages.settings_errors(unknown, want), [])
 
-
-class Build(unittest.TestCase):
-    """bin/catalog.py build: the pages and modules.yml of the site."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.out = Path(self.tmp.name)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def html(self, package):
-        return (self.out / package.removeprefix("go.octolab.org").lstrip("/") / "index.html").read_text()
-
-    def test_page_head(self):
-        catalog.render([TOOL_ENTRY], self.out)
-        page = self.html("go.octolab.org/toolset/indexit/internal")
-        self.assertTrue(page.startswith("""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta name="go-import" content="go.octolab.org/toolset/indexit git https://github.com/octopot/indexit">
-<meta name="go-source" content="go.octolab.org/toolset/indexit https://github.com/octopot/indexit \
-https://github.com/octopot/indexit/tree/main{/dir} https://github.com/octopot/indexit/blob/main{/dir}/{file}#L{line}">
-<meta charset="utf-8">
-"""), page[:600])
-        self.assertNotIn("refresh", page)
-        self.assertIn('<a href="https://pkg.go.dev/go.octolab.org/toolset/indexit/internal">', page)
-        self.assertIn('<a href="https://github.com/octopot/indexit/tree/main/internal">', page)
-        self.assertIn("An <code>internal</code> package", page)
-        self.assertTrue((self.out / catalog.PAGE_CSS).is_file())
-
-    def test_escapes_what_a_publisher_writes(self):
-        sneaky = {**TOOL_ENTRY, "branch": "a<b>"}
-        catalog.render([sneaky], self.out)
-        page = self.html("go.octolab.org/toolset/indexit")
-        self.assertNotIn("a<b>", page)
-        self.assertIn("a&lt;b&gt;", page)
-
-    def test_private_module_page(self):
-        catalog.render([{**TOOL_ENTRY, "visibility": "private"}], self.out)
-        page = self.html("go.octolab.org/toolset/indexit")
-        self.assertNotIn("pkg.go.dev", page)
-        self.assertIn("GOPRIVATE=go.octolab.org/toolset/indexit", page)
-
-    def test_directory_pages_and_a_root_without_go_files(self):
-        tool = {**TOOL_ENTRY, "packages": ["/cmd/indexit"]}
-        modules = {e["module"]: e for e in (ROOT_ENTRY, tool)}
-        count = catalog.render(list(modules.values()), self.out)
-        built = sorted(p.parent.relative_to(self.out).as_posix() for p in self.out.rglob("index.html"))
-        self.assertEqual(built, [".", "errors", "sync", "toolset/indexit",
-                                 "toolset/indexit/cmd", "toolset/indexit/cmd/indexit"])
-        self.assertEqual(count, len(built))
-        self.assertIn("DIRECTORY", self.html("go.octolab.org/toolset/indexit/cmd"))
-        self.assertNotIn("pkg.go.dev", self.html("go.octolab.org/toolset/indexit/cmd"))
-        self.assertEqual((self.out / "modules.yml").read_text(), catalog.manifest(list(modules.values())))
-        verify.local(self.out, modules)
-
-    def test_cli_verify_detects_the_catalog_page(self):
-        modules = {e["module"]: e for e in (ROOT_ENTRY, TOOL_ENTRY)}
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for e in modules.values():
-                catalog.write_entry(root, e)
-            work = self.out / "work"
-            work.mkdir()
-            catalog.render(list(modules.values()), work)
-            (work / "_hub").mkdir()
-            (work / "_hub/index.html").write_text("<p>the site's own</p>")
-            run = ["python3", "-I", str(Path(verify.__file__)), "--root", str(root), str(work)]
-            result = subprocess.run(run, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("404.html", result.stderr)
-            (work / "404.html").write_text("<p>404</p>")
-            result = subprocess.run(run, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_cli_build(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for e in (ROOT_ENTRY, TOOL_ENTRY):
-                catalog.write_entry(root, e)
-            result = subprocess.run(
-                ["python3", "-I", str(Path(catalog.__file__)), "--root", str(root), "build", str(self.out / "site")],
-                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "Rendered 7 pages of 2 modules\n"
-                                        "Verified 2 module roots, 6 packages and 7 pages\n")
-        self.assertTrue((self.out / "site/toolset/indexit/cmd/indexit/index.html").is_file())
-        self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["site"])
 
 if __name__ == "__main__":
     unittest.main()

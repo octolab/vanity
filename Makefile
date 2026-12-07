@@ -1,40 +1,37 @@
 .DEFAULT_GOAL = compile
 
-# the whole site from the files of this checkout, without the network: the
-# import pages, the catalog page at / and a page per public module with its
-# neighbours (the records' neighbors) and its versions (history/), verified
-# page by page (bin/hub.py)
+# Hugs builds the site: HUGS names a checkout of octolab/hugs, e.g.
+# make HUGS=../hugs; the delivery takes it by the commit cd.urls.yml pins
+HUGS ?=
+MANIFEST ?= _site.manifest.json
+
+# the whole site from the files of this checkout (Hugs downloads its cue once,
+# unless CUE_BIN names one; the build reads nothing else from the network): Hugs
+# checks the showcase and builds the import pages, the cards and modules.yml
+# into _site/ with the manifest of what it wrote, then bin/verify.py checks
+# every page of it against the entries
 compile:
-	@ python3 bin/hub.py build dist
+	@ [ -n "$(HUGS)" ] || { echo 'HUGS names a checkout of octolab/hugs: make HUGS=<dir>' >&2; exit 1; }
+	@ node "$(HUGS)/hub/hugs.mjs" build --root . --repository octolab/vanity --out _site --manifest $(MANIFEST)
+	@ $(MAKE) --no-print-directory verify
 .PHONY: compile
 
-# the import pages and modules.yml only, without the catalog page
-pages:
-	@ python3 bin/catalog.py build dist
-.PHONY: pages
-
-list:
-	@ python3 bin/catalog.py manifest
-.PHONY: list
-
-# the check of the hub, CONTRACT §7 of vanity-action, on the working copy
-# (files not yet committed included): the schema with cue
-# v0.18.0, then the bytes with the pinned action (VET overrides the command,
-# e.g. VET='node <vanity-action>/scripts/vet.mjs' to check with a local copy).
-# pinned to the commit of vanity-action v0.2.2
-VET ?= npx --yes github:octomation/vanity-action\#eeb0c13c58e976a73afcc08eab9e9212f6a19663 vet
+# the check of the catalog by vanity-action on the working copy (files not
+# yet committed included): hugs.json, every record against the contract, the
+# bytes, the invariants of modules/, the agreement of the records and, with
+# PUB_VANITY in the environment, the admission. VET overrides the command,
+# e.g. VET='node <vanity-action>/bin/vanity-action.mjs vet' for a local copy.
+# pinned to the commit of vanity-action v0.2.3
+VET ?= npx --yes github:octomation/vanity-action\#7ca83b8d4ed22b060250e09c57323f91e28456ab vet
 validate:
-	@ python3 bin/catalog.py check
-	@ set -e; entries=$$(git ls-files --cached --others --exclude-standard 'modules/*.json'); \
-	  [ -n "$$entries" ] || { echo 'no modules/*.json here: not the root of a catalog' >&2; exit 1; }; \
-	  cards=$$(git ls-files --cached --others --exclude-standard 'cards/*/index.json' | python3 bin/hub.py pinned); \
-	  versions=$$(git ls-files --cached --others --exclude-standard 'history/*.json' 'revoked/*.json'); \
-	  cue vet -c schema/vanity.cue --with-context -l '"files"' -l filename $$entries $$cards $$versions && echo 'cue: OK'
 	@ $(VET) .
 .PHONY: validate
 
+# every page of the build against its manifest and the entries, and the paths
+# of the modules against the names the build keeps at its root
 verify:
-	@ python3 bin/verify.py dist
+	@ python3 bin/verify.py _site --manifest $(MANIFEST)
+	@ python3 bin/catalog.py paths --manifest $(MANIFEST)
 .PHONY: verify
 
 test:
@@ -43,7 +40,7 @@ test:
 
 # the built site at http://127.0.0.1:8040/, served the way GitHub Pages serves it
 serve:
-	@ python3 bin/serve.py dist
+	@ python3 bin/serve.py _site
 .PHONY: serve
 
 # the go command against this build, not the live site: the root module, the

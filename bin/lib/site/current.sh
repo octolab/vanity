@@ -17,7 +17,7 @@
 # API failure, or a main that is not ahead of SHA, exits 1.
 set -euo pipefail
 repository=${1:?repository} sha=${2:?commit} started=${3:-} only=${4:-}
-SITE_PATHS='^(\.github/actions/|\.github/settings\.json$|\.github/workflows/cd\.urls\.yml$|bin/|cards/|history/|hub/|modules/|revoked/|schema/|Makefile$|Taskfile$)'
+SITE_PATHS='^(\.github/actions/|\.github/settings\.json$|\.github/workflows/cd\.urls\.yml$|bin/|catalog/|history/|hugs\.json$|modules/|revoked/|Makefile$|Taskfile$)'
 if [[ -n ${started} ]]; then
 	while read -r id created; do
 		[[ ${created} > ${started} ]] || break # newest first

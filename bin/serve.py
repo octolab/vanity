@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serve a build of go.octolab.org locally, the way GitHub Pages serves it.
 
-  bin/serve.py [DIR] [--port N]          serve DIR (default dist/) at http://127.0.0.1:N/
+  bin/serve.py [DIR] [--port N]          serve DIR (default _site/) at http://127.0.0.1:N/
   bin/serve.py [DIR] --go -- ARGS...     run `go ARGS...` against DIR instead of the live site
 
 As Pages does, a directory without its trailing slash answers a 301 to the
@@ -16,7 +16,7 @@ go-source tags. Every other host is tunnelled untouched (TLS end to end), and
 GitHub and sum.golang.org are reached directly: go clones the repository
 itself and checks the checksum database. So:
 
-  bin/serve.py dist --go -- mod download -json go.octolab.org@v0.12.2
+  bin/serve.py _site --go -- mod download -json go.octolab.org@v0.12.2
 
 proves that this build, not the deployed one, still serves `go get`.
 
@@ -195,7 +195,7 @@ def run_go(server, args, sumdb=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("directory", nargs="?", type=Path, default=ROOT / "dist")
+    parser.add_argument("directory", nargs="?", type=Path, default=ROOT / "_site")
     parser.add_argument("--port", type=int, default=8040, help="port on 127.0.0.1 (default 8040; 0 picks one with --go)")
     parser.add_argument("--go", action="store_true", help="run the go command given after -- against DIR, then exit")
     parser.add_argument("--no-sumdb", action="store_true",

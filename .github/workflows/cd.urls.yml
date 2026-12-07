@@ -8,11 +8,12 @@ name: Continuous delivery
 # last deployment with code from this file and from the last deployed revision
 # only, never with the candidate's own files.
 #
-# It also is the build of the site: on a push to main (a publication pushes
-# with the App's token, and that push starts this workflow) and by hand. The
-# site reads this repository only: no neighbour's hub, no schedule, no event
-# between hubs (the neighbours come in each record's `neighbors`). It
-# always builds the head of main.
+# It also is the delivery of the site, which Hugs builds from hugs.json and the
+# records: on a push to main (a publication pushes with the App's token, and
+# that push starts this workflow) and by hand. The build reads this
+# repository and the lock of the family Hugs carries: no neighbour's
+# repository, no schedule, no event between showcases. It always builds the
+# head of main.
 
 on:
   push:
@@ -22,12 +23,11 @@ on:
       - '.github/settings.json'
       - '.github/workflows/cd.urls.yml'
       - 'bin/**'
-      - 'cards/**'
+      - 'catalog/**'
       - 'history/**'
-      - 'hub/**'
+      - 'hugs.json'
       - 'modules/**'
       - 'revoked/**'
-      - 'schema/**'
       - 'Makefile'
       - 'Taskfile'
 
@@ -57,17 +57,17 @@ permissions:
   contents: read
 
 env:
-  # the only identity whose pushes may change files outside modules/, cards/
+  # the only identity whose pushes may change files outside modules/, catalog/
   # and history/
   MAINTAINER_LOGIN: kamilsk
   MAINTAINER_ID: '1165416'
-  # what a push not by the maintainer may change (CONTRACT §1, §11 of vanity-action)
+  # what a push not by the maintainer may change: the paths vanity-action writes
   ENTRY_PATH: '^modules/[A-Za-z0-9._/-]+\.json$'
-  CARD_PATH: '^cards/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/(index\.json|thumb\.png)$'
+  CARD_PATH: '^catalog/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/(index\.json|thumb\.png)$'
   HISTORY_PATH: '^history/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.json$'
   # bin/ needs only the standard library of Python 3.9+: every job runs the
-  # python3 of the runner image (3.12 on ubuntu-24.04); the check of CONTRACT
-  # §7 needs cue (installed with go) and Node.js (on the image) for vet
+  # python3 of the runner image (3.12 on ubuntu-24.04); vanity-action vet and
+  # Hugs need Node.js 22 or newer
 
 jobs:
   gate:
@@ -122,7 +122,7 @@ jobs:
           outside=$(git diff --name-only --no-renames "${BEFORE}" "${AFTER}" |
             grep -Ev -e "${ENTRY_PATH}" -e "${CARD_PATH}" -e "${HISTORY_PATH}" || true)
           if [[ -n ${outside} ]]; then
-            echo "::error::This push by ${SENDER} changed paths outside modules/<module path>.json, cards/<name>/ and history/<name>/<tag>.json."
+            echo "::error::This push by ${SENDER} changed paths outside modules/<module path>.json, catalog/<name>/ and history/<name>/<tag>.json."
             printf '%q\n' "${outside}"
             exit 1
           fi
@@ -264,50 +264,31 @@ jobs:
             1) echo "$(wc -l < "${UNTRUSTED}") publisher-written entries, cards and files of versions" ;;
             0)
               while IFS= read -r path; do
-                printf '::error::A push not by the maintainer changed %q; only modules/<module path>.json, cards/<name>/{index.json,thumb.png} and history/<name>/<tag>.json are open to publishers.\n' "${path}"
+                printf '::error::A push not by the maintainer changed %q; only modules/<module path>.json, catalog/<name>/{index.json,thumb.png} and history/<name>/<tag>.json are open to publishers.\n' "${path}"
               done < "${RUNNER_TEMP}/gate/outside"
               exit 1
               ;;
             *) echo '::error::Cannot read the list of publisher-written paths.'; exit 1 ;;
           esac
 
-      # the check of the hub, CONTRACT §7 of vanity-action: schema/ is the
-      # maintainer's (the step above passed), and the bytes are checked by
-      # the action at the version this file pins
-      - name: Set up Go environment
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: 1.27.4, cache: false }
-      - name: Install cue
-        run: go install cuelang.org/go/cmd/cue@v0.18.0
-      - name: Check the entries, the cards and the files of versions
-        run: |
-          entries="$(git ls-files 'modules/*.json')"
-          # a checkout without entries is no catalog: refuse, never "OK"
-          [ -n "${entries}" ] || { echo '::error::no modules/*.json here: not the root of a catalog'; exit 1; }
-          # a card of a schema newer than the pinned one is kept as it is and
-          # not checked, as the action does: the maintainer updates the pin
-          files="${entries}"$'\n'"$(git ls-files 'history/*.json' 'revoked/*.json')"
-          for card in $(git ls-files 'cards/*/index.json'); do
-            if jq -e '(.schema | type) == "number" and .schema > 1' "${card}" >/dev/null; then
-              echo "::warning::${card}: a schema newer than schema/vanity.cue; update the pin"
-            else
-              files="${files}"$'\n'"${card}"
-            fi
-          done
-          # shellcheck disable=SC2086 # one argument per file
-          "$(go env GOPATH)/bin/cue" vet -c schema/vanity.cue --with-context -l '"files"' -l filename ${files}
-      # vanity-action needs Node.js 22 or newer (CONTRACT §7): not the image's
+      # the check of the catalog by vanity-action at the version this file
+      # pins: hugs.json, every record against the contract, its bytes, the
+      # invariants of modules/, the agreement of the records, and the
+      # admission of the published records by PUB_VANITY, the owner's
+      # registry of publishers, read into the environment of this step
       - name: Set up Node.js environment
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
-      - name: Check the bytes
-        run: npx --yes github:octomation/vanity-action#eeb0c13c58e976a73afcc08eab9e9212f6a19663 vet . # v0.2.2
+      - name: Check the catalog
+        env:
+          PUB_VANITY: ${{ vars.PUB_VANITY }}
+        run: npx --yes github:octomation/vanity-action#7ca83b8d4ed22b060250e09c57323f91e28456ab vet . # v0.2.3
 
       # the validator of the last deployed revision judges the publishers; a
       # card and its files of versions keep the repository_id the owner's
       # registry admits for its name. The registry is a variable of the
       # organization, PUB_VANITY, read into the environment of this step and
-      # passed to no action
+      # of the check of the catalog above, and passed to no action as an input
       - name: Check publisher-written entries with the deployed validator
         env:
           BASE: ${{ steps.attribute.outputs.base }}
@@ -324,12 +305,23 @@ jobs:
           python3 -I "${RUNNER_TEMP}/trusted/catalog.py" --root "${GITHUB_WORKSPACE}" check \
             --untrusted-from "${WORK}/untrusted" --transitions-from "${WORK}/transitions"
 
-      # bin/ is the maintainer's now (the step above passed), so it may run
-      - name: Check the whole catalog
-        run: python3 -I bin/catalog.py --root . check
+      # bin/ is the maintainer's now (the step above passed), so it may run;
       # releases displace the seeds (version null) dumped from the submodules
       - name: Report the self-publishing progress
         run: python3 -I bin/catalog.py --root . progress --summary "${GITHUB_STEP_SUMMARY}"
+      # the rule of this showcase for the paths of modules: lengths a file
+      # system takes, and names kept free at the root of the site, without
+      # regard to case; the build checks them again against its manifest
+      - name: Check the paths of the modules
+        run: python3 -I bin/catalog.py --root . paths
+      # the check of Hugs: hugs.json, no data of the previous contract, every
+      # record against the contract, the files they name, the agreement of a
+      # card and its version, and no card or module on a path of the site
+      - name: Check the showcase with Hugs
+        uses: octolab/hugs@0bdfa3a972252ca5997881c3bacbfdb829b49253 # v0.1.0
+        with:
+          command: check
+          root: .
 
   build:
     name: Building
@@ -364,12 +356,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 bin/pages.py settings
 
-      # hub: the catalog's build of the pages from modules/, cards/ (thumb.png
-      # next to each card), history/ and revoked/: the import pages, the
-      # catalog page and a page per public module with its neighbours and its
-      # versions, verified page by page
-      - name: Build static HTML
-        run: make
+      # Hugs builds the site from hugs.json, modules/, catalog/, history/ and
+      # revoked/: an import page per package and directory of every module, a
+      # card on the page of each public module, the index at / with the card
+      # of the root module, modules.yml and its own files under _hub/; the
+      # manifest holds the SHA-256 of every file it wrote, by its address
+      - name: Set up Node.js environment
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24 }
+      - name: Build the site with Hugs
+        uses: octolab/hugs@0bdfa3a972252ca5997881c3bacbfdb829b49253 # v0.1.0
+        with:
+          command: build
+          root: .
+          out: _site
+          manifest: _site.manifest.json
+      # every file of the manifest and no other, every import page of the
+      # entries against them (go-import and go-source first in the head), and
+      # no module path on a name the build keeps at its root
+      - name: Verify the build
+        run: make verify
       # the go command against this build, before it is deployed
       - name: Set up Go environment
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -390,7 +396,11 @@ jobs:
         run: echo '::warning title=Resolve::A released module does not resolve through this build; see the step above. The deploy goes on.'
       - name: Upload the site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with: { path: dist }
+        with: { path: _site }
+      # the live check holds the site to this manifest, not to a build of its own
+      - name: Upload the manifest of the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: manifest, path: _site.manifest.json, retention-days: 7 }
 
   # whether this build goes live (bin/lib/site/current.sh), decided in a job
   # of its own: a job of the environment github-pages leaves a deployment of
@@ -526,8 +536,12 @@ jobs:
           ref: ${{ needs.gate.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # this build's manifest, a page for every package, and a 404 for every
-      # page of the previous deployment this one dropped
+      # the manifest of the build that went live, from the job that built it
+      - name: Download the manifest of the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: manifest }
+      # this build's modules.yml, every import page of its manifest, and a 404
+      # for every page of the previous deployment this one dropped
       # a newer run may deploy while this one checks: then the live site is
       # that run's to verify, and a failure here is a notice, not a failure
       - name: Verify every published package
@@ -537,11 +551,11 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           DEPLOYED_AT: ${{ needs.deploy.outputs.deployed_at }}
         run: |
-          python3 bin/verify.py --url https://go.octolab.org --packages \
+          python3 bin/verify.py --url https://go.octolab.org --packages --manifest _site.manifest.json \
             ${BASE:+--previous "${BASE}"} --attempts 24 --delay 30 && exit 0
           bin/lib/site/superseded.sh "${REPOSITORY}" "${DEPLOYED_AT}"
-      # the catalog page for people: assets, a row per described module at
-      # the version of this commit, the site's 404, and http:// redirecting
+      # the index, modules.yml and every file the index loads, byte for byte
+      # those of this build, a 404 for a missing path, and http:// redirecting
       # to https:// (Enforce HTTPS); Pages caches / for 10 minutes: 48 tries
       # 15 s apart outlast it
       - name: Smoke-test the catalog page
@@ -550,7 +564,7 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           DEPLOYED_AT: ${{ needs.deploy.outputs.deployed_at }}
         run: |
-          python3 bin/pages.py smoke https://go.octolab.org/ --retries 48 && exit 0
+          python3 bin/pages.py smoke https://go.octolab.org/ --manifest _site.manifest.json --retries 48 && exit 0
           bin/lib/site/superseded.sh "${REPOSITORY}" "${DEPLOYED_AT}"
       # actions.sha_pinning_required of .github/settings.json against GitHub,
       # after the deploy, so it never holds the site back: a difference fails

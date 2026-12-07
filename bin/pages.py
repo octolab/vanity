@@ -4,15 +4,16 @@
   settings            the Pages configuration on GitHub (source, custom domain,
                       Enforce HTTPS) against .github/settings.json; needs gh.
   smoke [SITE]        the deployed site (default https://go.octolab.org/): the
-                      catalog page and its stylesheet, a row per described
-                      public module at the version of this checkout, the
-                      icon, modules.yml, the
-                      shared stylesheet of the package pages, the site's own
-                      404, http:// redirecting to https:// permanently (the
-                      page and ?go-get=1 alike) and the default domain
-                      redirecting to the custom one. --retries N tries again
-                      every 15 s while Pages still serves the previous
-                      deployment.
+                      index and modules.yml; with --manifest (of the build
+                      of Hugs, `hugs.mjs build --manifest`) the index,
+                      modules.yml and every file the index loads from the
+                      site have the SHA-256 of this build; a 404 for a path
+                      no module takes (the 404.html of the build, when it
+                      has one), http:// redirecting to https://
+                      permanently (the page and ?go-get=1 alike) and the
+                      default domain redirecting to the custom one.
+                      --retries N tries again every 15 s while Pages still
+                      serves the previous deployment.
   pinning             actions.sha_pinning_required on GitHub against
                       .github/settings.json: ok, or a failure with the gh
                       command that aligns them; only a warning when the token
@@ -20,7 +21,8 @@
                       workflow's cannot, they need Administration read).
                       Run by the delivery after the deploy.
   doctor              settings (Pages, the SHA pinning of actions), workflows
-                      and the live site, with what to do.
+                      and the live site (smoke; --manifest as there), with
+                      what to do.
 
 The go command's side of the site (go-import and go-source of every page) is
 bin/verify.py --url. The standard library only; settings and doctor ask
@@ -28,20 +30,18 @@ GitHub with the gh command.
 """
 
 import argparse
-import html
+import hashlib
 import json
-import re
 import subprocess
 import sys
 import time
 from pathlib import Path
+from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import catalog  # noqa: E402
-import hub  # noqa: E402
 import verify  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,58 +98,79 @@ OPENER = build_opener(NoRedirect)
 
 
 def probe(url, method="GET"):
-    """(status, content type, location, text) without following redirects."""
+    """(status, content type, location, body bytes) without following redirects."""
     request = Request(url, method=method, headers={"User-Agent": "vanity-pages-check"})
     try:
         with OPENER.open(request, timeout=20) as response:
-            body = response.read().decode("utf-8", "replace") if method == "GET" else ""
+            body = response.read() if method == "GET" else b""
             return response.status, response.headers.get("Content-Type", ""), None, body
     except HTTPError as error:
-        body = error.read().decode("utf-8", "replace") if method == "GET" else ""
+        body = error.read() if method == "GET" else b""
         return error.code, error.headers.get("Content-Type", ""), error.headers.get("Location"), body
     except (URLError, OSError) as error:
-        return 0, "", None, str(getattr(error, "reason", error))
+        return 0, "", None, str(getattr(error, "reason", error)).encode()
 
 
-def row_errors(page, models, site):
-    """Every described public module has its row on the catalog page."""
-    return [f"{site}: {m['module']} has no row #{m['anchor']} on the page"
-            for m in models if m["place"] in ("catalog", "earlier") and f'id="{html.escape(m["anchor"])}"' not in page]
+class Loads(HTMLParser):
+    """The files a page loads: stylesheets, icons, scripts and images."""
+
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "link" and attrs.get("href"):
+            self.found.append(attrs["href"])
+        elif tag in ("script", "img") and attrs.get("src"):
+            self.found.append(attrs["src"])
 
 
-def version_errors(page, models, site):
-    """Each row shows the version of this checkout: the site is not older
-    than the catalog."""
-    errors = []
-    for m in models:
-        if m["place"] not in ("catalog", "earlier") or not m["version"]:
-            continue
-        start = page.find(f'id="{html.escape(m["anchor"])}"')
-        row = page[start:page.find("</article>", start)] if start >= 0 else ""
-        # the version is the text of its element in the side of the row (not
-        # the folded versions of the root module), with a link or without, and
-        # with its day after " · " when it has one
-        shown = re.search(r'<span class="version">(?:<a [^>]*>)?([^<·]*?)(?:</a>)?(?: · [^<]*)?</span>', row)
-        if row and (shown is None or html.unescape(shown.group(1).strip()) != m["version"]):
-            errors.append(f"{site}: the row of {m['module']} does not show {m['version']}; "
-                          "the site is older than the catalog, rebuild it")
-    return errors
+def local_loads(page, site):
+    """The paths on site (from its root) of the files page loads from site itself."""
+    parser = Loads()
+    parser.feed(page.decode("utf-8", "replace"))
+    paths = []
+    for href in parser.found:
+        url = urlsplit(urljoin(site, href))
+        if f"{url.scheme}://{url.netloc}/" == site and url.path.startswith("/"):
+            path = url.path.lstrip("/")
+            paths.append(path + "index.html" if path == "" or path.endswith("/") else path)
+    return sorted(set(paths))
 
 
-def smoke_once(site, models, pages, missing="vanity-smoke-missing-page"):
+def digest(body):
+    return hashlib.sha256(body).hexdigest()
+
+
+def smoke_once(site, pages, missing, manifest=None):
+    """The problems of the deployed site at site: the index and modules.yml,
+    with manifest ({path: SHA-256} of the build) byte for byte with every file
+    the index loads from the site; a 404 for missing; the redirects."""
     errors = []
     status, kind, _, page = probe(site)
     if status != 200 or "text/html" not in kind:
-        return [f"{site}: HTTP {status}, want the catalog page"]
-    if f'href="/{hub.ASSETS}/style.css"' not in page:
-        errors.append(f"{site}: no /{hub.ASSETS}/style.css referenced; not the page of bin/hub.py")
-    for path in (f"{hub.ASSETS}/style.css", "icon.svg", catalog.PAGE_CSS, "modules.yml"):
-        if probe(urljoin(site, path), "HEAD")[0] != 200:
-            errors.append(f"{urljoin(site, path)}: missing")
-    errors += row_errors(page, models, site) + version_errors(page, models, site)
-    status, _, _, text = probe(urljoin(site, f"{missing}/"))
-    if status != 404 or f"/{hub.ASSETS}/style.css" not in text:
-        errors.append(f"{site}{missing}/: HTTP {status}, want the site's own 404")
+        return [f"{site}: HTTP {status}, want the index of the site"]
+    status, _, _, modules = probe(urljoin(site, "modules.yml"))
+    if status != 200:
+        errors.append(f"{urljoin(site, 'modules.yml')}: HTTP {status}")
+    if manifest is not None:
+        if digest(page) != manifest.get("index.html"):
+            errors.append(f"{site}: not the index of this build; the site is older than the catalog, rebuild it")
+        if status == 200 and digest(modules) != manifest.get("modules.yml"):
+            errors.append(f"{urljoin(site, 'modules.yml')}: not the one of this build")
+        for path in local_loads(page, site):
+            if path not in manifest:
+                errors.append(f"{site}: the index loads /{path}, which this build has not")
+                continue
+            status, _, _, body = probe(urljoin(site, path))
+            if status != 200 or digest(body) != manifest[path]:
+                errors.append(f"{urljoin(site, path)}: HTTP {status}, not the file of this build")
+    status, _, _, body = probe(urljoin(site, f"{missing}/"))
+    if status != 404:
+        errors.append(f"{site}{missing}/: HTTP {status}, want 404")
+    elif manifest is not None and "404.html" in manifest and digest(body) != manifest["404.html"]:
+        errors.append(f"{site}{missing}/: not the 404.html of this build")
     # from outside only: the custom domain, Enforce HTTPS and the default domain
     if pages.get("cname") and pages.get("https_enforced") and site == f"https://{pages['cname']}/":
         for path in ("", "toolset/indexit?go-get=1"):
@@ -166,30 +187,22 @@ def smoke_once(site, models, pages, missing="vanity-smoke-missing-page"):
     return errors
 
 
-def expected(root):
-    """(entries, models) of this checkout, as bin/hub.py builds them."""
-    entries, problems = catalog.load(root)
-    if problems:
-        raise ValueError("\n".join(problems))
-    log = hub.Log()
-    cards = hub.read_cards(Path(root) / "cards", entries, log)
-    models = hub.model(entries, cards, hub.read_history(Path(root) / "history", entries, cards, log), log,
-                       hub.read_revoked(Path(root) / "revoked", entries, log))
-    return entries, models
-
-
-def smoke(site, retries=0, root=ROOT):
+def smoke(site, retries=0, root=ROOT, manifest=None):
+    """smoke_once until it passes or retries run out; manifest: the file of
+    the manifest of the build, or None."""
     site = site.rstrip("/") + "/"
     try:
-        entries, models = expected(root)
+        modules = verify.entries(root)
+        host = urlsplit(verify.site_of(root)).hostname
+        files = verify.read_manifest(manifest, verify.site_of(root)) if manifest else None
     except ValueError as error:
         return str(error).splitlines()
     pages, _ = settings(root)
     # a path no entry publishes, nor a parent of one
-    missing = verify.probe({e["module"]: e for e in entries})[len(catalog.HOST) + 1:]
+    missing = verify.probe(modules, host)[len(host) + 1:]
     errors = []
     for attempt in range(retries + 1):
-        errors = smoke_once(site, models, pages, missing)
+        errors = smoke_once(site, pages, missing, files)
         if not errors or attempt == retries:
             break
         print(f"Attempt {attempt + 1}/{retries + 1}: {len(errors)} problems; retrying in 15s", file=sys.stderr)
@@ -238,7 +251,7 @@ def pinning_check(root=ROOT, read=None):
     return pinning(actions(root), actual)
 
 
-def doctor(root=ROOT):
+def doctor(root=ROOT, manifest=None):
     report = []
     want, declared = settings(root)
     try:
@@ -271,11 +284,12 @@ def doctor(root=ROOT):
         report.append(("fail", f"Pages is not readable: {error}"))
     site = f"https://{want.get('cname')}/" if want.get("cname") else None
     if site:
-        errors = smoke(site, root=root)
+        errors = smoke(site, root=root, manifest=manifest)
         report += [("fail", f"site: {e}") for e in errors]
         if not errors:
-            report.append(("ok", f"{site} serves the catalog page, its assets, a row per described module, "
-                                 "at the versions of this checkout, its 404 and redirects http:// to https://"))
+            report.append(("ok", f"{site} serves the index and modules.yml"
+                                 f"{' of this build with the files the index loads' if manifest else ''}, "
+                                 "a 404 for a missing path and redirects http:// to https://"))
     return report
 
 
@@ -287,8 +301,10 @@ def main():
     s = sub.add_parser("smoke", help="the deployed site")
     s.add_argument("site", nargs="?")
     s.add_argument("--retries", type=int, default=0)
+    s.add_argument("--manifest", type=Path, help="the manifest of the build of Hugs the site must serve")
     sub.add_parser("pinning", help=f"actions.sha_pinning_required on GitHub against {SETTINGS}")
-    sub.add_parser("doctor", help="settings, workflows and the live site")
+    d = sub.add_parser("doctor", help="settings, workflows and the live site")
+    d.add_argument("--manifest", type=Path, help="the manifest of the build of Hugs the site must serve")
     args = parser.parse_args()
     want, _ = settings(args.root)
     if args.command == "settings":
@@ -296,7 +312,7 @@ def main():
             errors = settings_errors(json.loads(gh("api", f"repos/{REPOSITORY}/pages")), want)
         except (RuntimeError, ValueError) as error:
             errors = [f"cannot read the Pages configuration: {error}"]
-        catalog.report(errors)
+        verify.report(errors)
         if errors:
             raise SystemExit(1)
         print(f"Pages of {REPOSITORY} match {SETTINGS}: {want}")
@@ -304,11 +320,12 @@ def main():
         site = args.site or f"https://{want['cname']}/"
         if not site.startswith(("https://", "http://127.0.0.1", "http://localhost")):
             parser.error("the site must be an https:// URL (or a local one)")
-        errors = smoke(site, args.retries, args.root)
-        catalog.report(errors)
+        errors = smoke(site, args.retries, args.root, args.manifest)
+        verify.report(errors)
         if errors:
             raise SystemExit(1)
-        print(f"{site} serves the catalog page, its assets and the versions of this checkout")
+        print(f"{site} serves the index and modules.yml"
+              f"{' of this build with the files the index loads' if args.manifest else ''}")
     elif args.command == "pinning":
         status, message = pinning_check(args.root)
         if status == "fail":
@@ -316,7 +333,7 @@ def main():
             raise SystemExit(1)
         print(f"::warning::{message}" if status == "warn" else message)
     else:
-        report = doctor(args.root)
+        report = doctor(args.root, args.manifest)
         for status, message in report:
             print(f"{status:<5} {message}")
         if any(status == "fail" for status, _ in report):

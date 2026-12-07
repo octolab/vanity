@@ -60,7 +60,7 @@ class Site(unittest.TestCase):
     def test_newer_commits_of_the_site_deploy_themselves(self):
         answers = {**self.deployments(), "repos/o/r/commits/main": {"sha": MAIN},
                    f"repos/o/r/compare/{SHA}...{MAIN}": {"status": "ahead", "files": [
-                       {"filename": "README.md"}, {"filename": "x.json", "previous_filename": "cards/a/index.json"}]}}
+                       {"filename": "README.md"}, {"filename": "x.json", "previous_filename": "catalog/a/index.json"}]}}
         self.assertEqual(self.run_sh("current.sh", "o/r", SHA, answers=answers), (0, "deployed=false"))
 
     def test_newer_commits_outside_the_site_do_not_stop_it(self):
@@ -101,6 +101,7 @@ class Site(unittest.TestCase):
         pattern = re.search(r"^SITE_PATHS='([^']+)'", (SITE / "current.sh").read_text(), re.M).group(1)
         self.assertIn("history/**", paths)
         self.assertIn("revoked/**", paths)
+        self.assertIn("hugs.json", paths)
         for path in paths:
             sample = path.replace("**", "x/y.json")
             self.assertRegex(sample, pattern, path)
