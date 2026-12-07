@@ -318,7 +318,7 @@ jobs:
       # record against the contract, the files they name, the agreement of a
       # card and its version, and no card or module on a path of the site
       - name: Check the showcase with Hugs
-        uses: octolab/hugs@0bdfa3a972252ca5997881c3bacbfdb829b49253 # v0.1.0
+        uses: octolab/hugs@f0940a33c19fc6de93fe43b35306fcff6b87c356 # v0.1.0
         with:
           command: check
           root: .
@@ -365,7 +365,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
-        uses: octolab/hugs@0bdfa3a972252ca5997881c3bacbfdb829b49253 # v0.1.0
+        uses: octolab/hugs@f0940a33c19fc6de93fe43b35306fcff6b87c356 # v0.1.0
         with:
           command: build
           root: .
