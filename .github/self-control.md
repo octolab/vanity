@@ -16,14 +16,14 @@ prefix; the archived breakit.
 
 ## Watch
 
-- [ ] **Before a module publishes with octomation/vanity-action v0.2.0**
+- [ ] **Before a module publishes with octomation/vanity-action v0.2.3**
   (by hand or from Dependabot): the catalog takes what that version writes
-  from a publisher, `cards/<name>/index.json` with `thumb.png` and
-  `history/<name>/<tag>.json`, checks them with `schema/vanity.cue` and
-  `vanity-action vet` at the commit it pins (`# v0.2.0`), and builds its
-  pages from them. On 2026-12-07 `cards/` and `history/` hold the initial
-  filling only. Proven when the first module publishes with v0.2.0 and the
-  delivery of that commit is green; until then the modules stay on v0.1.0.
+  from a publisher, `catalog/<name>/index.json` with `thumb.png` and
+  `history/<name>/<tag>.json` of contract 1 of Hugs, checks them with
+  `vanity-action vet` at the commit it pins (`# v0.2.3`), and Hugs builds the
+  pages from them. Proven when the first module publishes with v0.2.3 and the
+  delivery of that commit is green; until then the modules stay on their
+  earlier pin.
 
 ## Checks by occasion
 
@@ -34,8 +34,9 @@ Not open work: what to check each time the occasion comes.
 - [ ] **The delivery is green.** `gh run list -L 5`: Continuous delivery
   passed Gating, Building, Deploying and Verifying the live site.
 - [ ] **The live site is whole.** `python3 bin/pages.py doctor` prints only
-  `ok`. If a row does not show the version of main, the smoke test names it;
-  nothing to edit by hand, rerun the delivery. A new module needs nothing by
+  `ok` (with `--manifest` of a build of main, the bytes too). If the live
+  index is not the one of main, the smoke test names it; nothing to edit by
+  hand, rerun the delivery. A new module needs nothing by
   hand: its card arrives with its publication.
 - [ ] **Actions are pinned by SHA.** The step "Check the SHA pinning of
   actions" of the live check is green without a warning, or

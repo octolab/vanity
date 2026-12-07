@@ -6,65 +6,70 @@
 
 Vanity URLs for OctoLab's Go modules, and the catalog of what they are.
 
-Every module served under `go.octolab.org` has an entry in [`modules/`](modules),
-every public one a card in [`cards/`](cards) and a file per version in
-[`history/`](history). All are records that
+This repository is a showcase of [Hugs][hugs]: [`hugs.json`](hugs.json) names
+its type, `vanity`, the contract it accepts and its site,
+`https://go.octolab.org`. Every module served under that host has an entry in
+[`modules/`](modules), every public one a card in [`catalog/`](catalog) and a
+file per version in [`history/`](history). All are records that
 [octomation/vanity-action][vanity-action] writes when a project releases, or
-publishes a released tag again: the entry, the card with the links to the
-other hubs the project publishes to, and the file of the version. The site is
-built from these files and nothing else: no card is written by hand, and the
-build reads no other hub, no tag and no git history. Before a deploy, the
-build only downloads public modules from GitHub with the go command, as anyone
-can, to prove that `go get` works with the new pages (`make resolve`).
+publishes a released tag again: the entry, the card with the refs of the
+other channels the project publishes to, and the file of the version. Hugs
+builds the site from these files and the lock of its family, and nothing
+else: no card is written by hand, and the build reads no other repository,
+no tag and no git history. Before a deploy, the delivery only downloads
+public modules from GitHub with the go command, as anyone can, to prove that
+`go get` works with the new pages (`make resolve`).
 
-Between releases the hub does not follow the repositories: a new description,
-site or topics reach it when the project publishes again (the `Hubs` workflow
-of the project, run by hand, publishes the latest tag anew). The links to the
-other hubs are what the publisher passed at that moment: they may differ from
-the other hub for a while (a publication in one channel failed), and no link
-means no block.
+Between releases the showcase does not follow the repositories: a new
+description, site or topics reach it when the project publishes again (the
+`Hubs` workflow of the project, run by hand, publishes the latest tag anew).
+The refs of the other channels are what the publisher passed at that moment;
+Hugs draws a neighbour only when the lock of the family knows its showcase.
 
 ## 🌐 One address, two readers
 
 Every address of go.octolab.org answers a person and the go command alike:
 
-- `/` is the catalog: the public modules grouped by kind and theme, products
-  first, with the commands to get each one, as its card's `link` gives them
-  (`go install <package>@<tag>`, or `go get <module>@<tag>` for a library),
-  the commands the other hubs offer
-  for it (Homebrew, a script, skills) and links to its documentation,
-  repository and site. What a module is comes from its card, the other hubs
-  from the card's `neighbors`, versions and their days from `history/`.
+- `/` is the index of the showcase, with the card of the root module
+  `go.octolab.org`.
 - `/<path>/` is the page of a module, a package or a directory of one: its
-  import path, version, packages below it and the same links. The page of a
-  public module root is the project's page: its card, the packages its card
-  lists, the other hubs, and a block of versions, each with its day, slogan,
-  release note and the `go install`/`go get` commands of that very version
-  as its file of version carries them. The module pages and the catalog
-  page derive no command and no list of packages: a record without them, or
-  an outdated card's packages, show none. The import pages of the
-  generator keep their `go get` of a package. No redirect.
+  import path, version, packages below it and links to its source and, for a
+  package of a public module, its documentation. The page of a public module
+  with a card is the card: what the module is, the commands that install it,
+  its neighbours and its versions. Hugs composes the commands from the facts
+  of the card (`module`, `main_packages`, `tag`) and the addresses of the
+  neighbours from the lock of the family. No redirect.
 - The go command asks for the same addresses with `?go-get=1` and reads the
   `go-import` and `go-source` tags, which come first in the head of every
-  page, the catalog included.
+  page, the index included.
+- `/modules.yml` lists the entries; the files of Hugs itself lie under
+  `/_hub/`, which a module path never starts with.
 
 The rules that keep both readers working are in [AGENTS.md](AGENTS.md).
 
-## 🔁 What the hub does itself
+## 🔁 What the showcase does itself
 
 - **On every change** [`cd.urls.yml`](.github/workflows/cd.urls.yml) gates,
   checks, builds and deploys: on a push to `main` (a publication pushes with
   the token of the Releaser App, which starts it) and by hand. There is no
-  schedule and no event between hubs.
-- **The check of the hub** is two commands of vanity-action, `cue vet` on the
-  pinned [`schema/vanity.cue`](schema/vanity.cue) over the entries, cards,
-  files of versions and marks of revocation, and `vanity-action vet` for the
-  bytes and pictures; the gate of every delivery and every pull request runs
-  both (`make validate`).
+  schedule and no event between showcases.
+- **The check of the catalog** is `vanity-action vet` at the pinned commit:
+  `hugs.json`, every record against the contract of Hugs, canonical bytes and
+  pictures, the invariants of the entries, the agreement of the records and,
+  with `PUB_VANITY` in the environment, the admission of the published
+  records. The gate of every delivery and every pull request runs it, and
+  `make validate` on the working copy.
+- **Its own checks** are the gate of the delivery (who pushed what, and how
+  the records changed since the last deployment: `bin/catalog.py`), the
+  check of every page of the build (`bin/verify.py`), the go command against
+  the build (`make resolve`) and the checks of GitHub Pages
+  (`bin/pages.py`).
+- **Hugs** checks the showcase again by the contract (`check`) and builds the
+  site with a manifest of every file it wrote (`build`); the checks of the
+  build and of the live site hold the site to that manifest.
 - **A derived card** stands for a public module whose project has not
-  published with vanity-action v0.2.0 yet: `describe` of the action wrote it
-  locally, with the links of the other hubs (`link --hub` of each action).
-  The project's next publication replaces it.
+  published with vanity-action yet: `describe` of the action wrote it
+  locally. The project's next publication replaces it.
 
 ## 📦 How a project publishes itself
 
@@ -72,14 +77,14 @@ A project connects with the skill of the action,
 [`skills/vanity-action`](https://github.com/octomation/vanity-action/tree/main/skills/vanity-action):
 it adds the job `hub` to the project's release workflow `cd.yml`, which calls
 `.github/workflows/cd.hub.yml` with the released tag; there the step `link` of
-every hub the project uses gathers the links, and the job `vanity` publishes.
-`check` runs in the project's CI on every pull request and push to `main`. The
-skill also adds the block of this hub to the project's AGENTS.md and names
-what is left to people. How a project describes itself (topics
-`<axis>--<value>`, the README's first lines, `docs/public/thumb.png`) is in
-that block, not here.
+every channel the project uses gathers the refs, and the job `vanity`
+publishes. `check` runs in the project's CI on every pull request and push to
+`main`. The skill also adds the block of this showcase to the project's
+AGENTS.md and names what is left to people. How a project describes itself
+(topics `<axis>--<value>`, the README's first lines, `docs/public/thumb.png`)
+is in that block, not here.
 
-A release writes `modules/<module path>.json`, `cards/<name>/index.json`
+A release writes `modules/<module path>.json`, `catalog/<name>/index.json`
 (with `thumb.png`) and `history/<name>/vX.Y.Z.json` to octolab/vanity as the
 OctoLab Releaser App, in one signed commit on `main`, and tags it
 `<name>--vX.Y.Z`, e.g. `indexit--v0.4.1`. The push starts the delivery, which
@@ -127,75 +132,69 @@ A project that publishes here promises:
 
 ## 🗂 Records
 
+```text
+hugs.json                         the showcase: {"schema": 1, "type": "vanity", "site": "https://go.octolab.org"}
+modules/<module path>.json        the entry of a module, what the import pages are built from
+catalog/<name>/index.json         the card of a public module, thumb.png next to it
+history/<name>/vX.Y.Z.json        the file of one version
+revoked/<name>.json               the mark of a revoked module
+```
+
 `modules/<module path>.json`, e.g. `modules/go.octolab.org/toolset/indexit.json`
-(the root module: `modules/go.octolab.org.json`): the entry, what the import
-pages are built from. Exactly these keys in this order, two-space JSON, ASCII,
-a trailing newline:
+(the root module: `modules/go.octolab.org.json`): the entry. Exactly these
+keys in this order, two-space JSON, ASCII, a trailing newline:
 
 | Key | Rule |
 |:--|:--|
 | `schema` | `1` |
 | `name` | short unique name for catalog tags: kebab-case segments joined by `/`, at most 64 characters |
-| `module` | the module path; equals the file path between `modules/` and `.json`; a `/vN` suffix only for N ≥ 2, and `version` follows it |
+| `module` | the module path, under the host of the site; equals the file path between `modules/` and `.json`; a `/vN` suffix only for N ≥ 2, and `version` follows it |
 | `repository` | `https://github.com/<owner>/<name>` |
 | `branch` | the default branch (go-source links) |
 | `visibility` | `public`, `private` or `internal` |
 | `scope` | `all` or `root` (`root` ⇒ `packages` is `[""]`) |
 | `packages` | package directories relative to the module, `""` first, sorted |
 | `topics` | repository topics, sorted |
-| `version` | the published `vX.Y.Z`, `null` for an entry seeded from the submodules |
+| `version` | the published `vX.Y.Z`, `null` for an entry seeded before its project published here |
 | `commit` | the commit the packages were listed from |
 
-`cards/<name>/index.json` (and `thumb.png` next to it when the card says so):
-the card, what a person reads. Profile `published` when the project's own
-release wrote it, `derived` when the initial filling did; its fields and where
-each one comes from are the action's contract, checked by
-[`schema/vanity.cue`](schema/vanity.cue), a pinned copy of the action's
-schema. Its `packages` are the module's packages as full import paths, the
-same as its entry's at the card's tag, and its `link` is the module's own
-link, `{url, install}`: the page `https://<module path>/` and the commands
-that install the card's tag, made by the code of vanity-action that gives
-the other hubs the same link. The schema holds both to the entry and that
-rule. `neighbors` holds the links to the other hubs that this catalog
-shows, with the fields it takes from each: `brew` (`url`, `install`,
-`service`), `install` (`url`, `install`, `since`), `skills` (`url`, `skills`)
-and `changelog` (`url`, `slogan`, the release note); brew's `life`, the
-commands of an installed package by their role, is kept by the schema and
-not shown. The site shows a card's
-values as they are, an axis value outside the dictionaries included; on
-`null` it falls back to what it has (the name for a missing title, 📦 for a
-missing emoji, a section for no theme), and such a value goes into no record.
-Of `neighbors` it drops an unknown field silently, a bad fact alone and a
-link without a valid `url` whole, each with a warning in the build.
+`catalog/<name>/index.json` (and `thumb.png` next to it when the card says
+so): the card, `#VanityRecord` of the contract of Hugs. Profile `published`
+when the project's own release wrote it, `derived` when the initial filling
+did. It carries facts, not addresses or commands: the project, the release,
+`written_by` (the action and its version), the module, its packages and its
+packages `main` at the card's tag, and `neighbors`, the refs of the other
+channels the publisher passed (the type, the repository of that showcase, the
+name, the tag and the facts of that channel). Hugs composes the commands and
+the addresses of the neighbours from them.
 
-`history/<name>/vX.Y.Z.json`: the file of one version: its commit, the day
-it came to this hub (`listed_at`), its slogan and release, the release note,
-the module, its packages `main` at that tag, and `install`, the commands
-that install exactly that version. The file of the card's tag
-equals the card; a publisher on an old pin of the action writes none, and the
-page shows that version without its day.
+`history/<name>/vX.Y.Z.json`: the file of one version, `#VanityVersion`: its
+commit, the day it came to this showcase (`listed_at`), its slogan and
+release, the release note, the module and its packages `main` at that tag.
+The file of the card's tag agrees with the card.
 
 `revoked/<name>.json`: the mark of a module the owner revoked. Its entry
 stays, so that its import path still resolves for those who depend on it;
 its card and its history are gone, and the site does not show it.
 
-The catalog also holds: the root module `go.octolab.org` has an entry; no
-package path is published by two entries, and no entry renders a parent page
-over another entry's package; names are unique; a card belongs to a public
-module with an entry of the same name, a file of version to a card.
+The catalog also holds: the root module of the host has an entry; no package
+path is published by two entries, and no entry renders a parent page over
+another entry's package; names are unique; a card belongs to a public module
+with an entry of the same name, a file of version to a card. `vanity-action
+vet` checks all of it.
 
 An entry with `version: null` is a seed, listed from the repository before
-its project published here (`python3 bin/seed.py`); the project's
-next release displaces it. `python3 bin/catalog.py progress` counts the seeds,
-and **Continuous delivery** writes the same to its log and job summary.
+its project published here; the project's next release displaces it.
+`python3 bin/catalog.py progress` counts the seeds, and **Continuous
+delivery** writes the same to its log and job summary.
 
 ### Private modules
 
 vanity cannot read private repositories: what a private module publishes is
 what its own release workflow writes. With `packages: auto` that is the module
 root only, enough for `go get` in module mode by someone with access. A
-private module has no card and no row in the index; the catalog page lists it
-by its path only (#499).
+private module has its import pages and no card, and no page of it links
+pkg.go.dev; the index lists it by its path only (#499).
 
 ## 🔐 Security model
 
@@ -208,7 +207,7 @@ business changing:
 1. The gate in `.github/workflows/cd.urls.yml` (the trust anchor: the App has
    no Workflows permission) first checks the push itself: if its
    GitHub-authenticated sender is not the maintainer, `before..after` may
-   change `modules/<module path>.json`, `cards/<name>/{index.json,thumb.png}`
+   change `modules/<module path>.json`, `catalog/<name>/{index.json,thumb.png}`
    and `history/<name>/vX.Y.Z.json` only.
 2. It then takes the last successful github-pages deployment B, requires
    `B..HEAD` to be linear, and attributes every commit to the push that
@@ -216,9 +215,11 @@ business changing:
    commit metadata. A commit no push accounts for counts as a publisher's.
 3. A path whose last writer is not the maintainer must be an entry, a card or
    a file of version. Anything else fails the run.
-4. Those paths, and every such commit that touched them, are judged by
-   `bin/catalog.py` as it was at B, not by the candidate's own copy: an entry
-   stays valid, is not deleted and keeps its `repository` and `name`; a card
+4. `vanity-action vet` at the commit the workflow pins checks the records as
+   they are now, with `PUB_VANITY` in its environment.
+5. The paths of step 3, and every such commit that touched them, are judged
+   by `bin/catalog.py` as it was at B, not by the candidate's own copy: an
+   entry is not deleted and keeps its `repository` and `name`; a card
    stays in its place and keeps its `repository_id`; when `PUB_VANITY` holds
    its name, its `repository_id` must be the admitted one, which is also the
    one way to a new id (a repository made again under the same name, once the
@@ -229,13 +230,13 @@ business changing:
    deletion included. A file of version names its own tag and the
    repository of the record (the admitted id, or the card's), and a
    publisher never deletes one.
-5. Then the check of the hub (schema and bytes) and the whole catalog are
-   checked and built; the deploy refuses a commit older than the live site
-   (a re-run of an old run) and does not deploy when `main` has moved on
-   with commits that change what the site is built from (their own run
-   deploys them), and the live site must serve this build's
-   `modules.yml`, a page for every published package and a row per
-   described module at the version of the deployed commit.
+6. Then Hugs checks and builds the site; `bin/verify.py` holds the build to
+   its manifest and every import page to the entries; the deploy refuses a
+   commit older than the live site (a re-run of an old run) and does not
+   deploy when `main` has moved on with commits that change what the site is
+   built from (their own run deploys them), and the live site must serve
+   this build's `modules.yml` and index, every import page of its manifest,
+   and a 404 for every page of B this build dropped.
 
 The maintainer's own pushes pass with any path: the rules above judge what a
 publisher wrote. So the maintainer moves a card to a new name with its entry,
@@ -256,32 +257,38 @@ packages or topics of an entry, rewriting the texts of a card.
 
 - Python 3.9+ and Git: everything in `bin/` uses the standard library only,
   and the workflows run the `python3` of the runner image.
-- cue v0.18.0 and Node.js 22+ for the check of the hub (`make validate`):
-  `vanity-action vet` runs with `npx` at the pinned commit.
+- Node.js 22+ for the check of the catalog (`make validate`), which runs
+  `vanity-action vet` with `npx` at the pinned commit, and for the build of
+  Hugs (`make`), from a checkout of [octolab/hugs][hugs] that `HUGS` names.
 - Every `uses:` of the workflows is pinned to a commit with its version in a
   comment (`@<sha> # vX.Y.Z`), and `.github/settings.json` declares
   `sha_pinning_required`; `bin/tests/test_workflows.py` (`make test`) fails
-  on a `uses:` pinned otherwise. Dependabot updates the pins weekly. The
-  action's own `npx` (the gate, `Makefile`) is pinned the same way, to the
-  commit of vanity-action v0.2.2; a new release of the action is pinned by
-  hand.
+  on a `uses:` pinned otherwise. Dependabot updates the pins weekly, Hugs
+  (`uses: octolab/hugs@<sha>`) included. The action's own `npx` (the gate,
+  `Makefile`) is pinned the same way, to the commit of vanity-action v0.2.3;
+  a new release of the action is pinned by hand.
 - Bash 4+ and Go for the local tasks of `./Taskfile`: `make check`, the smoke
   test of the live site, and `make resolve`, the go command against a build.
-- Only for the one-off seed: Go and the GitHub CLI with read access to the
-  private repositories.
 
 ## Build and verify
 
 ```sh
-make validate  # the entries by bin/catalog.py, then the check of the hub: cue and vet
-make list      # print the manifest built from the entries
-make           # build the site into dist/ from the files of this checkout, without the network:
-               # import pages, catalog page, module pages; verified before it replaces the previous build
-make pages     # the import pages and modules.yml only
-make verify    # check all module roots and package pages of dist/ again
-make test      # tests of the catalog tools
-make serve     # serve dist/ at http://127.0.0.1:8040/ as GitHub Pages would
-make resolve   # run the go command against dist/ instead of the live site
+make validate             # the check of the catalog: vanity-action vet at the pinned commit
+make HUGS=<hugs checkout> # Hugs checks the showcase and builds the site into _site/ (it downloads only its cue),
+                          # with its manifest in _site.manifest.json; then bin/verify.py checks the build
+make verify               # check the build in _site/ against its manifest and the entries again
+make test                 # tests of the tools in bin/
+make serve                # serve _site/ at http://127.0.0.1:8040/ as GitHub Pages would
+make resolve              # run the go command against _site/ instead of the live site
+```
+
+`HUGS` names a checkout of [octolab/hugs][hugs], at the commit the workflows
+pin for the same site the delivery builds; `make` refuses to run without it.
+The same build in a workflow is the action of Hugs:
+
+```yaml
+- uses: octolab/hugs@<sha> # vX.Y.Z
+  with: { command: build, root: ., out: _site, manifest: _site.manifest.json }
 ```
 
 `./Taskfile demo` does `make` and `make serve` in one go, for a local
@@ -289,15 +296,22 @@ demonstration: open <http://127.0.0.1:8040/> and any import path under it,
 or ask as the go command does:
 `curl -sL 'http://127.0.0.1:8040/toolset/indexit?go-get=1' | grep go-import`.
 
-`bin/verify.py` checks every page against the entries: `go-import` and
-`go-source` (repository and branch) exactly once and first in the head, no
-redirect, a link to pkg.go.dev for a package of a public module and none for
-a private one, and that pages and published packages match. With
-`--url https://go.octolab.org` it checks the live site (`--packages` for every
-package), including a 404 for an unknown path.
+`bin/verify.py _site --manifest _site.manifest.json` checks the build: the
+folder holds exactly the files of the manifest with their SHA-256, with
+`modules.yml` and `404.html`, every
+import page of the entries is there and no other page is, and every page
+against the entries: `go-import` and `go-source` (repository and branch)
+exactly once and first in the head, no redirect, a link to pkg.go.dev for a
+package of a public module and none for a private one. `make verify` also
+runs `bin/catalog.py paths` against the manifest: no module path takes a
+name the site keeps at its root, without regard to case, nor one too long
+for a file system. With
+`--url https://go.octolab.org` it checks the live site: the module roots, or
+with `--packages --manifest` every import page of the build and its
+`modules.yml`, and a 404 for an unknown path.
 
 `make resolve` (`./Taskfile resolve`) runs the real go command against the
-build in `dist/`: `bin/serve.py --go` serves it as go.octolab.org to a go
+build in `_site/`: `bin/serve.py --go` serves it as go.octolab.org to a go
 command with an empty module cache, `GOPROXY=direct` and the checksum
 database on, which downloads the root module, the toolkits and a package path
 from GitHub. The delivery blocks on it before every deploy. `./Taskfile
@@ -328,14 +342,16 @@ and `actions.sha_pinning_required`. Before it builds, the delivery compares the
 Pages settings with the configuration on GitHub (`python3 bin/pages.py
 settings`, with the workflow token) and stops on a difference; after the
 deploy it checks from outside that `http://go.octolab.org/` answers a
-permanent redirect to `https://`, the catalog page with its stylesheet and
-its own 404, and a row per described module at the version of the deployed
-commit (`python3 bin/pages.py smoke`). `python3 bin/pages.py doctor` runs the
-same checks on demand, with the state of every workflow and of the SHA
+permanent redirect to `https://`, that the index, `modules.yml` and every
+file the index loads are byte for byte those of the manifest of the build,
+and that a missing path answers 404 (`python3 bin/pages.py smoke --manifest
+<file>`). `python3 bin/pages.py doctor` runs the same checks on demand (the
+bytes with `--manifest`), with the state of every workflow and of the SHA
 pinning.
 
 **Continuous delivery** needs no secret but `SLACK_WEBHOOK`; its gate reads
-the organization variable `PUB_VANITY` into the environment of one step (no
+the organization variable `PUB_VANITY` into the environment of two steps, the
+check of the catalog by vanity-action and the judge of the publishers (no
 action gets it as an input). Dependabot proposes updates of the actions
 weekly.
 
@@ -351,25 +367,27 @@ the root module at `v0.12.0` and `v0.12.2`, CLI at `v0.6.4`, and config at
 verification enabled. These targets follow the dependency upgrade in indexit
 after the investigation in [indexit#102](https://github.com/octopot/indexit/issues/102)
 found that the historical config `v0.0.4` tag is missing from GitHub.
-To check the entire published catalog, run
-`python3 bin/verify.py --url https://go.octolab.org --packages`.
+To check every import page of the live site, build it and run
+`python3 bin/verify.py --url https://go.octolab.org --packages --manifest _site.manifest.json`.
 
 Two maintainer scripts need `gh` signed in with read access (and admin of the
 organizations for the second one):
 
 ```sh
-bin/verify-live.sh --packages      # green CD on main, the live site, every catalog tag
+HUGS=<hugs checkout> bin/verify-live.sh --packages  # green CD on main, the live site, every catalog tag
 bin/releaser-secrets.sh --pem key  # prove a Releaser key, then set or rotate its secrets (--apply)
 ```
 
 `bin/verify-live.sh` runs this checkout's `bin/verify.py` against the entries
-of `main` read as data, and checks that every catalog tag is a verified commit
+of `main` read as data (with `--packages`, against the build of `main` by the
+Hugs of `HUGS`), and checks that every catalog tag is a verified commit
 of the Releaser App on `main` whose entry holds that version.
 
 <p align="right">made with ❤️ for everyone by <a href="https://www.octolab.org/">OctoLab</a></p>
 
 [indexit.cd]:       https://github.com/octopot/indexit/blob/main/.github/workflows/cd.yml
 [vanity-action]:    https://github.com/octomation/vanity-action
+[hugs]:             https://github.com/octolab/hugs
 
 [social.preview]:   https://cdn.octolab.org/repo/vanity.png
 [preview.config]:   https://socialify.git.ci/octolab/vanity?description=1&font=Raleway&language=1&name=1&owner=1&pattern=Circuit%20Board&theme=Light
