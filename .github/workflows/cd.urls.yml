@@ -282,7 +282,7 @@ jobs:
       - name: Check the catalog
         env:
           PUB_VANITY: ${{ vars.PUB_VANITY }}
-        run: npx --yes github:octomation/vanity-action#7ca83b8d4ed22b060250e09c57323f91e28456ab vet . # v0.2.3
+        run: npx --yes github:octomation/vanity-action#f270d1f014ac1c00367b720bd172a64666a95a92 vet . # v0.2.3
 
       # the validator of the last deployed revision judges the publishers; a
       # card and its files of versions keep the repository_id the owner's

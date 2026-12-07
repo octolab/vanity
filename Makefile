@@ -22,7 +22,7 @@ compile:
 # PUB_VANITY in the environment, the admission. VET overrides the command,
 # e.g. VET='node <vanity-action>/bin/vanity-action.mjs vet' for a local copy.
 # pinned to the commit of vanity-action v0.2.3
-VET ?= npx --yes github:octomation/vanity-action\#7ca83b8d4ed22b060250e09c57323f91e28456ab vet
+VET ?= npx --yes github:octomation/vanity-action\#f270d1f014ac1c00367b720bd172a64666a95a92 vet
 validate:
 	@ $(VET) .
 .PHONY: validate
