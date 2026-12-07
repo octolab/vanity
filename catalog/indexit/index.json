@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "derived",
+  "repository_id": 1230552290,
+  "repository": "octopot/indexit",
+  "tag": "v0.4.2",
+  "sha": "9630246284a552c964867982f4cc302594bd71aa",
+  "published_at": "2026-11-22T18:42:30Z",
+  "slogan": "A steadier line to Telegram",
+  "links": {
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.4.2"
+  },
+  "written_by": "octomation/vanity-action@v0.2.0",
+  "project": {
+    "name": "indexit",
+    "title": "indexit",
+    "about": "It's all indexed.",
+    "description": "Export conversations as JSONL, fetch individual messages by link, and save photos and files from chats or forum topics. Describe channels and their discussion groups, too. One Go CLI, using your Telegram account, with an offline skill for coding agents.",
+    "emoji": "\ud83d\uddc3\ufe0f",
+    "url": "https://indexit.octolab.org/",
+    "kind": "service",
+    "theme": "knowledge",
+    "family": "octolab",
+    "status": "active",
+    "archived": false,
+    "fork": false,
+    "upstream": null,
+    "license": "MIT"
+  },
+  "thumb": null,
+  "module": "go.octolab.org/toolset/indexit",
+  "main_packages": [
+    "go.octolab.org/toolset/indexit"
+  ],
+  "packages": [
+    "go.octolab.org/toolset/indexit",
+    "go.octolab.org/toolset/indexit/internal",
+    "go.octolab.org/toolset/indexit/internal/buildinfo",
+    "go.octolab.org/toolset/indexit/internal/command",
+    "go.octolab.org/toolset/indexit/internal/command/telegram",
+    "go.octolab.org/toolset/indexit/internal/config",
+    "go.octolab.org/toolset/indexit/internal/dashboard",
+    "go.octolab.org/toolset/indexit/internal/exitcode",
+    "go.octolab.org/toolset/indexit/internal/filelock",
+    "go.octolab.org/toolset/indexit/internal/log",
+    "go.octolab.org/toolset/indexit/internal/preview",
+    "go.octolab.org/toolset/indexit/internal/skill",
+    "go.octolab.org/toolset/indexit/internal/skill/gen",
+    "go.octolab.org/toolset/indexit/internal/stats",
+    "go.octolab.org/toolset/indexit/internal/telegram",
+    "go.octolab.org/toolset/indexit/internal/telegram/mapper",
+    "go.octolab.org/toolset/indexit/internal/telegram/model",
+    "go.octolab.org/toolset/indexit/internal/telegram/output",
+    "go.octolab.org/toolset/indexit/internal/telegram/peers",
+    "go.octolab.org/toolset/indexit/internal/telegram/proxy",
+    "go.octolab.org/toolset/indexit/internal/telegram/session",
+    "go.octolab.org/toolset/indexit/internal/telegram/uid",
+    "go.octolab.org/toolset/indexit/skills"
+  ],
+  "neighbors": [
+    {
+      "type": "install",
+      "showcase": "octolab/install",
+      "name": "indexit",
+      "tag": null,
+      "since": "v0.4.2",
+      "platforms": [
+        "darwin/amd64",
+        "darwin/arm64",
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    {
+      "type": "brew",
+      "showcase": "octolab/homebrew-tap",
+      "name": "indexit",
+      "tag": null,
+      "package": "formula",
+      "service": true
+    },
+    {
+      "type": "skills",
+      "showcase": "octolab/skills",
+      "name": "indexit",
+      "tag": null,
+      "skills": [
+        "indexit"
+      ]
+    }
+  ]
+}

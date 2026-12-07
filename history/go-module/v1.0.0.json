@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "type": "vanity",
   "profile": "derived",
   "repository_id": 190747443,
   "tag": "v1.0.0",
@@ -10,13 +11,8 @@
   "links": {
     "release": "https://github.com/octomation/go-module/releases/tag/v1.0.0"
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "notes": null,
+  "written_by": "octomation/vanity-action@v0.2.0",
   "module": "go.octolab.org/template/module",
-  "main_packages": [],
-  "install": [
-    {
-      "id": "go-get",
-      "command": "go get go.octolab.org/template/module@v1.0.0"
-    }
-  ]
+  "main_packages": []
 }

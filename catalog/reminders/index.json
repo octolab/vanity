@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "derived",
+  "repository_id": 1477481831,
+  "repository": "tact-app/reminders",
+  "tag": "v0.1.0",
+  "sha": "b1034fd9a389f9a48db64c31f5d280efd118d1a4",
+  "published_at": "2026-11-30T16:34:36Z",
+  "slogan": "Reminders with working windows",
+  "links": {
+    "release": "https://github.com/tact-app/reminders/releases/tag/v0.1.0"
+  },
+  "written_by": "octomation/vanity-action@v0.2.0",
+  "project": {
+    "name": "reminders",
+    "title": "Tact Reminders",
+    "about": "AI-native reminders.",
+    "description": "Tact shows which reminders you can act on before their deadlines. Each reminder is a Markdown note in your Obsidian vault. Today, Stack, Timeline and Gantt read the same working windows as the CLI and your agent.",
+    "emoji": "\ud83d\udcc5",
+    "url": "https://reminders.octolab.org/",
+    "kind": "service",
+    "theme": "productivity",
+    "family": "tact",
+    "status": "active",
+    "archived": false,
+    "fork": false,
+    "upstream": null,
+    "license": "MIT"
+  },
+  "thumb": null,
+  "module": "go.octolab.org/tact/reminders",
+  "main_packages": [
+    "go.octolab.org/tact/reminders/cmd/reminders",
+    "go.octolab.org/tact/reminders/cmd/remindersctl"
+  ],
+  "packages": [
+    "go.octolab.org/tact/reminders",
+    "go.octolab.org/tact/reminders/cmd/reminders",
+    "go.octolab.org/tact/reminders/cmd/remindersctl",
+    "go.octolab.org/tact/reminders/docs/scripts",
+    "go.octolab.org/tact/reminders/internal/assistant",
+    "go.octolab.org/tact/reminders/internal/buildinfo",
+    "go.octolab.org/tact/reminders/internal/control",
+    "go.octolab.org/tact/reminders/internal/core",
+    "go.octolab.org/tact/reminders/internal/mcpserver",
+    "go.octolab.org/tact/reminders/internal/skill",
+    "go.octolab.org/tact/reminders/internal/skill/skilltest/assert",
+    "go.octolab.org/tact/reminders/internal/skill/skilltest/require",
+    "go.octolab.org/tact/reminders/internal/transfer",
+    "go.octolab.org/tact/reminders/internal/web",
+    "go.octolab.org/tact/reminders/skills"
+  ],
+  "neighbors": [
+    {
+      "type": "install",
+      "showcase": "octolab/install",
+      "name": "reminders",
+      "tag": null,
+      "since": "v0.1.0",
+      "platforms": [
+        "darwin/amd64",
+        "darwin/arm64",
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    {
+      "type": "brew",
+      "showcase": "octolab/homebrew-tap",
+      "name": "reminders",
+      "tag": null,
+      "package": "formula",
+      "service": true
+    },
+    {
+      "type": "skills",
+      "showcase": "octolab/skills",
+      "name": "reminders",
+      "tag": null,
+      "skills": [
+        "reminders",
+        "sync"
+      ]
+    }
+  ]
+}

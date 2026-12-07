@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "type": "vanity",
   "profile": "derived",
   "repository_id": 1230552290,
   "tag": "v0.4.2",
@@ -10,15 +11,10 @@
   "links": {
     "release": "https://github.com/octopot/indexit/releases/tag/v0.4.2"
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "notes": null,
+  "written_by": "octomation/vanity-action@v0.2.0",
   "module": "go.octolab.org/toolset/indexit",
   "main_packages": [
     "go.octolab.org/toolset/indexit"
-  ],
-  "install": [
-    {
-      "id": "go-install",
-      "command": "go install go.octolab.org/toolset/indexit@v0.4.2"
-    }
   ]
 }

@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "type": "vanity",
   "profile": "derived",
   "repository_id": 1477481831,
   "tag": "v0.1.0",
@@ -10,20 +11,11 @@
   "links": {
     "release": "https://github.com/tact-app/reminders/releases/tag/v0.1.0"
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "notes": null,
+  "written_by": "octomation/vanity-action@v0.2.0",
   "module": "go.octolab.org/tact/reminders",
   "main_packages": [
     "go.octolab.org/tact/reminders/cmd/reminders",
     "go.octolab.org/tact/reminders/cmd/remindersctl"
-  ],
-  "install": [
-    {
-      "id": "go-install",
-      "command": "go install go.octolab.org/tact/reminders/cmd/reminders@v0.1.0"
-    },
-    {
-      "id": "go-install",
-      "command": "go install go.octolab.org/tact/reminders/cmd/remindersctl@v0.1.0"
-    }
   ]
 }

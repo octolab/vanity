@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "type": "vanity",
   "profile": "derived",
   "repository_id": 488924588,
   "tag": "v0.0.5",
@@ -10,13 +11,8 @@
   "links": {
     "release": null
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "notes": null,
+  "written_by": "octomation/vanity-action@v0.2.0",
   "module": "go.octolab.org/toolkit/config",
-  "main_packages": [],
-  "install": [
-    {
-      "id": "go-get",
-      "command": "go get go.octolab.org/toolkit/config@v0.0.5"
-    }
-  ]
+  "main_packages": []
 }
