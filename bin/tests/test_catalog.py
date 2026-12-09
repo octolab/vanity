@@ -1,6 +1,7 @@
 """Tests of bin/catalog.py, bin/verify.py and bin/pages.py: python3 -m unittest discover -s bin/tests."""
 
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -85,18 +86,8 @@ class Catalog(unittest.TestCase):
         else:
             target.write_bytes(canonical(value))
 
-    def errors(self, **kw):
-        return catalog.check(self.root, **kw)
-
     def mutated(self, **changes):
         return {**TOOL_ENTRY, **changes}
-
-    def assertRejected(self, needle, **kw):
-        errors = self.errors(**kw)
-        self.assertTrue(any(needle in e for e in errors), f"{needle!r} not in {errors}")
-
-    def test_nothing_written_by_a_publisher_passes(self):
-        self.assertEqual(self.errors(), [])
 
     def test_progress_counts_seeds(self):
         found = catalog.entries(self.root)
@@ -129,6 +120,14 @@ class Catalog(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
 
+    def test_error_commands_are_escaped(self):
+        weird = "modules/x\n::warning::y.json: not an entry"
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), \
+                mock.patch.object(sys, "stderr", new_callable=io.StringIO) as stderr:
+            catalog.report([weird])
+        self.assertNotIn("\n::warning::", stderr.getvalue())
+        self.assertEqual(stderr.getvalue(), "::error::modules/x%0A::warning::y.json: not an entry\n")
+
 
 class Paths(unittest.TestCase):
     """The rule of the showcase for the paths of modules and packages."""
@@ -160,271 +159,6 @@ class Paths(unittest.TestCase):
             self.assertEqual(errors, ["modules/go.octolab.org/_Hub.json: /_Hub takes a name the site keeps at its root, "
                                       "not a module path"])
             self.assertEqual(catalog.path_problems(root), [])
-
-
-class Untrusted(Catalog):
-    """What a publisher wrote: final paths, and every publisher commit."""
-
-    def setUp(self):
-        super().setUp()
-        git(self.root, "init", "-q", "-b", "main")
-        self.commit("base")
-        self.path = "modules/go.octolab.org/toolset/indexit.json"
-
-    def commit(self, message):
-        git(self.root, "add", "-A")
-        git(self.root, "commit", "-q", "--allow-empty", "-m", message)
-        return git(self.root, "rev-parse", "HEAD")
-
-    def publish(self, value, path=None):
-        path = path or self.path
-        self.put(path, value)
-        return (self.commit("publish"), path)
-
-    def test_version_update_passes(self):
-        t = self.publish(self.mutated(version="v0.4.2", packages=["", "/cmd/indexit"]))
-        self.assertEqual(self.errors(paths=[self.path], transitions=[t]), [])
-
-    def test_new_entry_passes(self):
-        path = "modules/go.octolab.org/toolset/new.json"
-        t = self.publish(self.mutated(module="go.octolab.org/toolset/new", name="new", packages=[""]), path)
-        self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
-
-    def test_rejects_repository_change(self):
-        t = self.publish(self.mutated(repository="https://github.com/evil/indexit"))
-        self.assertRejected("may not change repository", paths=[self.path], transitions=[t])
-
-    def test_rejects_name_change(self):
-        t = self.publish(self.mutated(name="other"))
-        self.assertRejected("may not change name", paths=[self.path], transitions=[t])
-
-    def test_rejects_deletion(self):
-        (self.root / self.path).unlink()
-        t = (self.commit("delete"), self.path)
-        self.assertRejected("may not delete", paths=[self.path])
-        self.assertRejected("may not delete", transitions=[t])
-
-    def test_rejects_takeover_of_an_undeployed_entry(self):
-        path = "modules/go.octolab.org/toolset/new.json"
-        first = self.publish(self.mutated(module="go.octolab.org/toolset/new", name="new", packages=[""]), path)
-        second = self.publish(self.mutated(module="go.octolab.org/toolset/new", name="new", packages=[""],
-                                           repository="https://github.com/evil/new"), path)
-        self.assertRejected("may not change repository", paths=[path], transitions=[first, second])
-
-    def test_maintainer_transfer_then_publisher_update_passes(self):
-        self.put(self.path, self.mutated(repository="https://github.com/octolab/indexit"))
-        self.commit("maintainer moves indexit")
-        t = self.publish(self.mutated(repository="https://github.com/octolab/indexit", version="v0.5.0"))
-        self.assertEqual(self.errors(paths=[self.path], transitions=[t]), [])
-
-    def test_rejects_paths_outside_modules_catalog_and_history(self):
-        for path in ("bin/catalog.py", "Makefile", "modules/x.txt", ".github/workflows/cd.urls.yml",
-                     "catalog/indexit/other.json", "catalog/Indexit/index.json", "hugs.json",
-                     "cards/indexit/index.json",
-                     "history/indexit/latest.json", "history/indexit/v0.4.json", "history/indexit/v0.4.2.txt"):
-            with self.subTest(path):
-                self.assertRejected("and history/<name>/<tag>.json only", paths=[path])
-                self.assertRejected("and history/<name>/<tag>.json only",
-                                    transitions=[("a" * 40, path)])
-
-    def test_rejects_an_entry_that_does_not_read_as_one(self):
-        t = self.publish(b"{", self.path)
-        self.assertRejected("not an entry", paths=[self.path], transitions=[t])
-        path = "modules/go.octolab.org/toolset/other.json"
-        t = self.publish(self.mutated(name="other"), path)
-        self.assertRejected("belongs in modules/go.octolab.org/toolset/indexit.json", transitions=[t])
-
-    def card(self, name="indexit", repository_id=1):
-        return (json.dumps({"schema": 1, "repository_id": repository_id, "project": {"name": name}},
-                           indent=2) + "\n").encode()
-
-    def version(self, tag="v0.4.2", repository_id=1):
-        return (json.dumps({"schema": 1, "repository_id": repository_id, "tag": tag}, indent=2) + "\n").encode()
-
-    def test_a_file_of_version_passes_with_its_record(self):
-        card = self.publish(self.card(), "catalog/indexit/index.json")
-        t = self.publish(self.version(), "history/indexit/v0.4.2.json")
-        self.assertEqual(self.errors(paths=[card[1], t[1]], transitions=[card, t]), [])
-
-    def test_rejects_a_file_of_version_of_another_repository_or_tag(self):
-        self.publish(self.card(), "catalog/indexit/index.json")
-        t = self.publish(self.version(repository_id=666), "history/indexit/v0.4.2.json")
-        self.assertRejected("repository_id is not 1, the record's", paths=[t[1]], transitions=[t])
-        t = self.publish(self.version(tag="v0.4.1"), "history/indexit/v0.4.2.json")
-        self.assertRejected("tag is not v0.4.2", paths=[t[1]], transitions=[t])
-        t = self.publish(self.version(), "history/ghost/v0.4.2.json")
-        self.assertRejected("no valid record catalog/ghost/index.json", paths=[t[1]], transitions=[t])
-
-    def test_a_file_of_version_follows_pub_vanity(self):
-        self.publish(self.card(), "catalog/indexit/index.json")
-        t = self.publish(self.version(repository_id=2), "history/indexit/v0.4.2.json")
-        with mock.patch.dict(os.environ, {"PUB_VANITY": json.dumps({"indexit": 2})}):
-            self.assertEqual(self.errors(paths=[t[1]], transitions=[t]), [])
-        with mock.patch.dict(os.environ, {"PUB_VANITY": json.dumps({"indexit": 3})}):
-            self.assertRejected("the one PUB_VANITY admits", paths=[t[1]], transitions=[t])
-
-    def test_rejects_deletion_of_a_file_of_version(self):
-        path = "history/indexit/v0.4.2.json"
-        self.publish(self.card(), "catalog/indexit/index.json")
-        self.publish(self.version(), path)
-        (self.root / path).unlink()
-        t = (self.commit("revoke is the maintainer's"), path)
-        self.assertRejected("may not delete a file of version", paths=[path], transitions=[t])
-        self.assertRejected("may not delete a file of version", transitions=[t])
-
-    def test_the_history_of_a_module_gone_private_goes_with_its_card(self):
-        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
-        self.publish(self.card(), card)
-        self.publish(self.version(), path)
-        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
-        (self.root / card).unlink()
-        (self.root / path).unlink()
-        c = self.commit("publish: private")
-        moves = [(c, self.path), (c, card), (c, path)]
-        self.assertEqual(self.errors(paths=[self.path, card, path], transitions=moves), [])
-
-    def test_private_and_back_between_two_deployments(self):
-        # each deletion is judged in its own commit, not by the end state
-        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
-        self.publish(self.card(), card)
-        self.publish(self.version(), path)
-        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
-        (self.root / card).unlink()
-        (self.root / path).unlink()
-        gone = self.commit("publish: private")
-        write_entry(self.root, TOOL_ENTRY)
-        self.put(card, self.card())
-        self.put(path, self.version())
-        back = self.commit("publish: public again")
-        moves = [(c, x) for c in (gone, back) for x in (self.path, card, path)]
-        self.assertEqual(self.errors(paths=[self.path, card, path], transitions=moves), [])
-
-    def test_rejects_deletion_of_a_file_of_version_while_the_card_stays(self):
-        path = "history/indexit/v0.4.2.json"
-        self.publish(self.card(), "catalog/indexit/index.json")
-        self.publish(self.version(), path)
-        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
-        (self.root / path).unlink()
-        c = self.commit("publish: private, the card kept")
-        self.assertRejected("is still there", paths=[path], transitions=[(c, self.path), (c, path)])
-
-    def test_rejects_deletion_of_a_file_of_version_of_another_repository(self):
-        path, card = "history/indexit/v0.4.2.json", "catalog/indexit/index.json"
-        self.publish(self.card(), card)
-        self.publish(self.version(repository_id=666), path)  # put there by the maintainer, say
-        write_entry(self.root, {**TOOL_ENTRY, "visibility": "private"})
-        (self.root / card).unlink()
-        (self.root / path).unlink()
-        c = self.commit("publish: private")
-        self.assertRejected("not 1", paths=[path], transitions=[(c, self.path), (c, card), (c, path)])
-
-    def test_a_card_and_its_picture_pass(self):
-        path, thumb = "catalog/indexit/index.json", "catalog/indexit/thumb.png"
-        self.put(thumb, b"\x89PNG")
-        t = self.publish(self.card(), path)
-        self.assertEqual(self.errors(paths=[path, thumb], transitions=[t, (t[0], thumb)]), [])
-        t = self.publish(self.card(name="ecosystem/tablo"), "catalog/ecosystem/tablo/index.json")
-        self.assertEqual(self.errors(paths=[t[1]], transitions=[t]), [])
-
-    def test_describe_may_drop_a_card(self):
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        (self.root / path).unlink()
-        t = (self.commit("the module is no longer public"), path)
-        self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
-
-    def test_rejects_another_repository_for_a_card(self):
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        t = self.publish(self.card(repository_id=666), path)
-        self.assertRejected("may not change repository_id (1, 666", paths=[path], transitions=[t])
-        # judged per commit: a later commit cannot launder it
-        u = self.publish(self.card(repository_id=666), path)
-        self.assertRejected("may not change repository_id", paths=[path], transitions=[t, u])
-
-    def test_rejects_a_new_id_after_a_deletion(self):
-        # two commits of one push: drop the card, write it again for another repository
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        (self.root / path).unlink()
-        t = (self.commit("drop"), path)
-        u = self.publish(self.card(repository_id=666), path)
-        self.assertRejected("may not change repository_id", paths=[path], transitions=[t, u])
-
-    def test_rejects_a_new_id_after_a_deployed_deletion(self):
-        # the deletion was deployed: only the new card is in the range judged
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        (self.root / path).unlink()
-        self.commit("drop, deployed")
-        u = self.publish(self.card(repository_id=666), path)
-        self.assertRejected("may not change repository_id", paths=[path], transitions=[u])
-        # the maintainer writes the card with the new id; the publisher goes on from it
-        self.put(path, self.card(repository_id=666))
-        self.commit("maintainer: the repository was made again")
-        v = self.publish(self.card(repository_id=666), path)
-        self.assertEqual(self.errors(paths=[path], transitions=[v]), [])
-
-    def test_pub_vanity_moved_after_describe_wrote_the_old_id(self):
-        # describe wrote the old id, the owner moved the registry, publish wrote the new one
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        t = self.publish(self.card(repository_id=1), path)
-        u = self.publish(self.card(repository_id=2), path)
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"indexit": 2}'}):
-            self.assertEqual(self.errors(paths=[path], transitions=[t, u]), [])
-
-    def test_pub_vanity_gives_no_new_card_to_a_name_it_does_not_admit(self):
-        path = "catalog/indexit/index.json"
-        t = self.publish(self.card(), path)
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"pulse": 3}'}):
-            self.assertRejected("a new card of a name PUB_VANITY does not admit", paths=[path], transitions=[t])
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"indexit": 1}'}):
-            self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
-
-    def test_pub_vanity_admits_names_and_the_one_new_id(self):
-        path = "catalog/indexit/index.json"
-        self.publish(self.card(), path)
-        t = self.publish(self.card(repository_id=2), path)
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"indexit": 2}'}):
-            # the repository was made again and the owner moved the registry to it
-            self.assertEqual(self.errors(paths=[path], transitions=[t]), [])
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"indexit": 1}'}):
-            self.assertRejected("not 1, the one PUB_VANITY admits for indexit", paths=[path], transitions=[t])
-        with mock.patch.dict(os.environ, {"PUB_VANITY": '{"pulse": 3}'}):
-            # a derived card needs no admission: its id only stays
-            self.assertRejected("may not change repository_id", paths=[path], transitions=[t])
-            u = self.publish(self.card(repository_id=2, name="indexit"), path)  # rewritten, the same id
-            self.assertEqual(self.errors(paths=[path], transitions=[u]), [])
-
-    def test_rejects_a_card_out_of_its_place(self):
-        path = "catalog/indexit/index.json"
-        t = self.publish(self.card(name="maintainer"), path)
-        self.assertRejected("project.name is not indexit", paths=[path], transitions=[t])
-        t = self.publish(b"{", path)
-        self.assertRejected("not JSON", paths=[path], transitions=[t])
-
-    def test_cli_check_from_another_location(self):
-        # the gate runs the validator copied from the last deployed revision
-        commit, path = self.publish(self.mutated(repository="https://github.com/evil/indexit"))
-        transitions = self.root / "transitions"
-        transitions.write_text(f"{commit}\t{path}\n")
-        result = subprocess.run(
-            ["python3", "-I", str(Path(catalog.__file__)), "--root", str(self.root), "check",
-             "--untrusted", path, "--transitions-from", str(transitions)],
-            capture_output=True, text=True, env=dict(os.environ, GITHUB_ACTIONS="true"))
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(f"::error::{path} in {commit[:12]}: a publisher may not change repository", result.stderr)
-
-    def test_error_commands_are_escaped(self):
-        weird = "modules/x\n::warning::y.json"
-        result = subprocess.run(
-            ["python3", "-I", str(Path(catalog.__file__)), "--root", str(self.root), "check",
-             "--untrusted", weird],
-            capture_output=True, text=True, env=dict(os.environ, GITHUB_ACTIONS="true"))
-        self.assertEqual(result.returncode, 1)
-        self.assertNotIn("\n::warning::", result.stderr)
-        self.assertIn("%0A::warning::", result.stderr)
 
 
 HOST_MODULE = "go.octolab.org"

@@ -49,21 +49,20 @@ The rules that keep both readers working are in [AGENTS.md](AGENTS.md).
 
 ## 🔁 What the showcase does itself
 
-- **On every change** [`cd.urls.yml`](.github/workflows/cd.urls.yml) gates,
+- **On every change** [`cd.urls.yml`](.github/workflows/cd.urls.yml)
   checks, builds and deploys: on a push to `main` (a publication pushes with
   the token of the Releaser App, which starts it) and by hand. There is no
   schedule and no event between showcases.
 - **The check of the catalog** is `vanity-action vet` at the pinned commit:
   `hugs.json`, every record against the contract of Hugs, canonical bytes and
-  pictures, the invariants of the entries, the agreement of the records and,
-  with `PUB_VANITY` in the environment, the admission of the published
-  records. The gate of every delivery and every pull request runs it, and
+  pictures, the invariants of the entries and the agreement of the records,
+  among them the rule of this showcase that a module name belongs to one
+  `repository_id`: the one its line of `ownership.yml` names. Every delivery and every pull request runs it, and
   `make validate` on the working copy.
-- **Its own checks** are the gate of the delivery (who pushed what, and how
-  the records changed since the last deployment: `bin/catalog.py`), the
-  check of every page of the build (`bin/verify.py`), the go command against
-  the build (`make resolve`) and the checks of GitHub Pages
-  (`bin/pages.py`).
+- **Its own checks** are the rules of the paths of modules and the count of
+  the seeds (`bin/catalog.py`), the check of every page of the build
+  (`bin/verify.py`), the go command against the build (`make resolve`) and
+  the checks of GitHub Pages (`bin/pages.py`).
 - **Hugs** checks the showcase again by the contract (`check`) and builds the
   site with a manifest of every file it wrote (`build`); the checks of the
   build and of the live site hold the site to that manifest.
@@ -114,9 +113,9 @@ A project that publishes here promises:
 - releases are signed, annotated `vX.Y.Z` tags, and a published tag is never
   deleted or moved (protect `refs/tags/v*` with a ruleset where the plan
   allows it): Go's checksum database remembers every published version;
-- it publishes only its own module: the catalog refuses an entry that moves an
-  existing module to another repository or renames it, and a card that
-  points at another repository.
+- it publishes only its own module: `publish` of vanity-action keeps the
+  names of the records, and the check of the catalog refuses a module name
+  held by two `repository_id`.
 
 ### What a human sets up
 
@@ -126,8 +125,11 @@ A project that publishes here promises:
 - `OCTOLAB_RELEASER_CLIENT_ID` and `OCTOLAB_RELEASER_KEY` visible to the
   project: an organization secret, or repository secrets for a private
   repository of an organization on the Free plan.
-- The project's name and repository id in the organization variable
-  `PUB_VANITY` (`{name: repository_id}`): the admission of a publisher.
+- The project's repository in the organization variable `PUB_VANITY`,
+  `{"<repository id>": "owner/repo"}`: the admission of a publisher, one key
+  per repository whatever modules it publishes. The id decides; the value
+  only names the repository for the reader. `publish` of vanity-action
+  reads it; this showcase does not.
 - A tag ruleset protecting `v*` in the project, where the plan allows it.
 
 ## 🗂 Records
@@ -138,7 +140,25 @@ modules/<module path>.json        the entry of a module, what the import pages a
 catalog/<name>/index.json         the card of a public module, thumb.png next to it
 history/<name>/vX.Y.Z.json        the file of one version
 revoked/<name>.json               the mark of a revoked module
+ownership.yml                     the names the showcase holds: a line per name, its repository
 ```
+
+`ownership.yml` holds every name of the showcase, one line each, sorted by
+name, nothing else in the file:
+
+```yaml
+ecosystem/tablo: {"203407151": "octopot/tablo"}
+```
+
+The name is the module's name, as in `catalog/<name>/`; the key is the id
+of the repository that holds it, the value its `owner/repo` for the reader.
+The first publication of a name claims its line, in the same commit as its
+records; a publication of another repository under a held name is refused.
+The maintainer reserves a name by adding its line, and frees one only by
+removing it; a revocation does not free a name. A name with records (an
+entry, a card, a file of a version, a mark) and no line fails the check of
+the catalog, and so does a record of another `repository_id` than its line.
+`PUB_VANITY` admits publishers and does not read this file.
 
 `modules/<module path>.json`, e.g. `modules/go.octolab.org/toolset/indexit.json`
 (the root module: `modules/go.octolab.org.json`): the entry. Exactly these
@@ -200,58 +220,42 @@ pkg.go.dev; the index lists it by its path only (#499).
 
 Two identities write to `main`: the maintainer (`kamilsk`, signed commits),
 who also commits the initial filling and every revocation, and the Releaser
-App, whose tokens any project with the key can mint. Every publisher is
-trusted not to be hostile; the delivery still refuses what a publisher has no
-business changing:
+App, whose tokens any project with the key can mint. Like every showcase,
+this one trusts the publish of vanity-action and checks its records after
+the fact:
 
-1. The gate in `.github/workflows/cd.urls.yml` (the trust anchor: the App has
-   no Workflows permission) first checks the push itself: if its
-   GitHub-authenticated sender is not the maintainer, `before..after` may
-   change `modules/<module path>.json`, `catalog/<name>/{index.json,thumb.png}`
-   and `history/<name>/vX.Y.Z.json` only.
-2. It then takes the last successful github-pages deployment B, requires
-   `B..HEAD` to be linear, and attributes every commit to the push that
-   brought it, by the pusher recorded in the repository activity, never by
-   commit metadata. A commit no push accounts for counts as a publisher's.
-3. A path whose last writer is not the maintainer must be an entry, a card or
-   a file of version. Anything else fails the run.
-4. `vanity-action vet` at the commit the workflow pins checks the records as
-   they are now, with `PUB_VANITY` in its environment.
-5. The paths of step 3, and every such commit that touched them, are judged
-   by `bin/catalog.py` as it was at B, not by the candidate's own copy: an
-   entry is not deleted and keeps its `repository` and `name`; a card
-   stays in its place and keeps its `repository_id`; when `PUB_VANITY` holds
-   its name, its `repository_id` must be the admitted one, which is also the
-   one way to a new id (a repository made again under the same name, once the
-   owner moved the registry to it); a card whose name the registry does not
-   hold (a derived card needs no admission) may be rewritten with the id it
-   had, but a publisher writes no new card for such a name. Without a
-   registry a card keeps the id of its last version in history, a deployed
-   deletion included. A file of version names its own tag and the
-   repository of the record (the admitted id, or the card's), and a
-   publisher never deletes one.
-6. Then Hugs checks and builds the site; `bin/verify.py` holds the build to
-   its manifest and every import page to the entries; the deploy refuses a
+1. `publish` of vanity-action admits a publisher by `PUB_VANITY`, the
+   owner's organization variable, and keeps the names by `ownership.yml`.
+2. **Continuous delivery** checks the tree at the head of `main`, whoever
+   pushed it: `vanity-action vet` at the commit the workflow pins (every
+   record against the contract, one module name to one `repository_id` of
+   its line in `ownership.yml` among them), the paths of the modules (`bin/catalog.py paths`) and the
+   check of Hugs. It judges no push and reads no `PUB_VANITY`.
+3. Then Hugs builds the site; `bin/verify.py` holds the build to its
+   manifest and every import page to the entries; the deploy refuses a
    commit older than the live site (a re-run of an old run) and does not
    deploy when `main` has moved on with commits that change what the site is
    built from (their own run deploys them), and the live site must serve
    this build's `modules.yml` and index, every import page of its manifest,
-   and a 404 for every page of B this build dropped.
+   and a 404 for every page of the last deployment this build dropped.
 
-The maintainer's own pushes pass with any path: the rules above judge what a
-publisher wrote. So the maintainer moves a card to a new name with its entry,
-deletes a card and its picture by hand, and revokes a module with the
-`revoke` script of the action's skill (it takes the name out of `PUB_VANITY`,
-then in one commit deletes the card and the history and writes the mark in
-`revoked/`). For a repository made again under the same name the owner moves
-`PUB_VANITY[name]` to the new id and the next `publish` writes it; without a
-registry the maintainer writes the card with the new id first.
+The maintainer moves a card to a new name with its entry, deletes a card and
+its picture by hand, and revokes a module with the `revoke` script of the
+action's skill (in one commit it deletes the card and the history and
+writes the mark in `revoked/`; it leaves `PUB_VANITY` as it is and prints
+the command that removes the key of the repository, which also stops every
+other module of it). While the repository stays admitted, the mark keeps the
+module out all the same: `publish` refuses a revoked name, and
+`vanity-action vet` refuses a card next to a mark. The revocation leaves
+`ownership.yml` as it is: the line of the name stays, and only a commit of
+the maintainer that removes it frees the name. A repository made again
+under the same name is another repository: the owner admits its new id, and
+the maintainer moves the line of the name to the new id first.
 
-A failure deploys nothing and notifies Slack; a later maintainer commit to the
-path clears it. When the gate cannot attribute a push (no deployment yet, lost
-activity), the maintainer dispatches **Continuous delivery** with `vouch`.
-Left to a key holder: claiming an unused module path, editing branch,
-packages or topics of an entry, rewriting the texts of a card.
+A failure deploys nothing and notifies Slack; a later commit that fixes the
+tree clears it. Left to a key holder: claiming an unused module path,
+editing branch, packages or topics of an entry, rewriting the texts of a
+card.
 
 ## 🔗 Dependencies
 
@@ -264,8 +268,8 @@ packages or topics of an entry, rewriting the texts of a card.
   comment (`@<sha> # vX.Y.Z`), and `.github/settings.json` declares
   `sha_pinning_required`; `bin/tests/test_workflows.py` (`make test`) fails
   on a `uses:` pinned otherwise. Dependabot updates the pins weekly, Hugs
-  (`uses: octolab/hugs@<sha>`) included. The action's own `npx` (the gate,
-  `Makefile`) is pinned the same way, to the commit of vanity-action v0.2.3;
+  (`uses: octolab/hugs@<sha>`) included. The action's own `npx` (the delivery,
+  `Makefile`) is pinned the same way, to the commit of vanity-action v0.3.0;
   a new release of the action is pinned by hand.
 - Bash 4+ and Go for the local tasks of `./Taskfile`: `make check`, the smoke
   test of the live site, and `make resolve`, the go command against a build.
@@ -349,10 +353,8 @@ and that a missing path answers 404 (`python3 bin/pages.py smoke --manifest
 bytes with `--manifest`), with the state of every workflow and of the SHA
 pinning.
 
-**Continuous delivery** needs no secret but `SLACK_WEBHOOK`; its gate reads
-the organization variable `PUB_VANITY` into the environment of two steps, the
-check of the catalog by vanity-action and the judge of the publishers (no
-action gets it as an input). Dependabot proposes updates of the actions
+**Continuous delivery** needs no secret but `SLACK_WEBHOOK` and reads no
+variable of the organization. Dependabot proposes updates of the actions
 weekly.
 
 After a deploy:

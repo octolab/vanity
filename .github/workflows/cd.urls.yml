@@ -1,19 +1,14 @@
 name: Continuous delivery
 
-# Publishers (projects with the OctoLab Releaser App key) push their entries,
-# cards and files of versions to main; the maintainer pushes everything else,
-# the initial filling of describe and revoke included. This
-# workflow file is the trust anchor: the App has no `workflows` permission, so
-# a publisher cannot change it. The gate below judges the commits since the
-# last deployment with code from this file and from the last deployed revision
-# only, never with the candidate's own files.
-#
-# It also is the delivery of the site, which Hugs builds from hugs.json and the
-# records: on a push to main (a publication pushes with the App's token, and
-# that push starts this workflow) and by hand. The build reads this
-# repository and the lock of the family Hugs carries: no neighbour's
-# repository, no schedule, no event between showcases. It always builds the
-# head of main.
+# The delivery of the site, which Hugs builds from hugs.json and the records:
+# on a push to main (a publication of vanity-action pushes with the token of
+# the Releaser App, and that push starts this workflow) and by hand. Like
+# every showcase, this one trusts the publish of vanity-action, which admits
+# a publisher by PUB_VANITY and keeps the names of the records, and checks
+# the records of the tree after the fact: it judges no push and reads no
+# PUB_VANITY. The build reads this repository and the lock of the family
+# Hugs carries: no neighbour's repository, no schedule, no event between
+# showcases. It always builds the head of main.
 
 on:
   push:
@@ -27,6 +22,7 @@ on:
       - 'history/**'
       - 'hugs.json'
       - 'modules/**'
+      - 'ownership.yml'
       - 'revoked/**'
       - 'Makefile'
       - 'Taskfile'
@@ -38,17 +34,11 @@ on:
         type: string
         default: manual healthcheck
         required: true
-      vouch:
-        description: >-
-          Maintainer only: vouch for every change since the last deployment,
-          when the gate cannot attribute a push (e.g. no deployment yet).
-        type: boolean
-        default: false
 
 # never cancelled in progress: GitHub keeps one pending run per group and
-# cancels an older pending one, harmless: every run builds the head of main and
-# the gate covers everything since the last deployment. The deploys take turns
-# in the job-level group pages-deploy below
+# cancels an older pending one, harmless: every run builds the head of main
+# and checks the whole tree. The deploys take turns in the job-level group
+# pages-deploy below
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -56,28 +46,19 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # the only identity whose pushes may change files outside modules/, catalog/
-  # and history/
-  MAINTAINER_LOGIN: kamilsk
-  MAINTAINER_ID: '1165416'
-  # what a push not by the maintainer may change: the paths vanity-action writes
-  ENTRY_PATH: '^modules/[A-Za-z0-9._/-]+\.json$'
-  CARD_PATH: '^catalog/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/(index\.json|thumb\.png)$'
-  HISTORY_PATH: '^history/[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.json$'
-  # bin/ needs only the standard library of Python 3.9+: every job runs the
-  # python3 of the runner image (3.12 on ubuntu-24.04); vanity-action vet and
-  # Hugs need Node.js 22 or newer
+# bin/ needs only the standard library of Python 3.9+: every job runs the
+# python3 of the runner image (3.12 on ubuntu-24.04); vanity-action vet and
+# Hugs need Node.js 22 or newer
 
 jobs:
-  gate:
-    name: Gating
+  check:
+    name: Checking
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       deployments: read
     outputs:
-      base: ${{ steps.attribute.outputs.base }}
+      base: ${{ steps.deployed.outputs.base }}
       sha: ${{ steps.head.outputs.sha }}
       started: ${{ steps.started.outputs.at }}
 
@@ -87,7 +68,7 @@ jobs:
       - name: Note the start of the run
         id: started
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_OUTPUT}"
-      # the head of main when the run starts, once: the gate, the build, the
+      # the head of main when the run starts, once: the checks, the build, the
       # deploy and the live check all take this commit
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,66 +79,17 @@ jobs:
       - name: Name the head of main
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
-
-      # A1 on this push alone, from the event and independent of the activity
-      # API: a push not by the maintainer may change entries, cards and files
-      # of versions only
-      - name: Check the paths of this push
-        if: github.event_name == 'push'
-        env:
-          SENDER: ${{ github.event.sender.login }}
-          SENDER_ID: ${{ github.event.sender.id }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.after }}
-        run: |
-          set -euo pipefail
-          if [[ ${SENDER} == "${MAINTAINER_LOGIN}" && ${SENDER_ID} == "${MAINTAINER_ID}" ]]; then
-            echo "Pushed by the maintainer."
-            exit 0
-          fi
-          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "::error::Cannot read the range of this push by ${SENDER}."
-            exit 1
-          fi
-          outside=$(git diff --name-only --no-renames "${BEFORE}" "${AFTER}" |
-            grep -Ev -e "${ENTRY_PATH}" -e "${CARD_PATH}" -e "${HISTORY_PATH}" || true)
-          if [[ -n ${outside} ]]; then
-            echo "::error::This push by ${SENDER} changed paths outside modules/<module path>.json, catalog/<name>/ and history/<name>/<tag>.json."
-            printf '%q\n' "${outside}"
-            exit 1
-          fi
-
-      # B = the commit of the last successful github-pages deployment; every
-      # path changed in B..HEAD is attributed to the last push that changed it
-      - name: Attribute the changes since the last deployment
-        id: attribute
+      # the commit of the last successful github-pages deployment when the
+      # head descends from it, or none: the live check expects a 404 for every
+      # page of it this build dropped. Who pushed what since is not asked
+      - name: Name the last deployment
+        id: deployed
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ steps.head.outputs.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          ACTOR: ${{ github.actor }}
-          ACTOR_ID: ${{ github.actor_id }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          VOUCH: ${{ github.event_name == 'workflow_dispatch' && inputs.vouch || false }}
         run: |
           set -euo pipefail
-          work="${RUNNER_TEMP}/gate"
-          mkdir -p "${work}"
-          : > "${work}/untrusted"
-          : > "${work}/transitions"
-
-          if [[ ${VOUCH} == true ]]; then
-            if [[ ${EVENT_NAME} != workflow_dispatch || ${ACTOR} != "${MAINTAINER_LOGIN}" ||
-                  ${ACTOR_ID} != "${MAINTAINER_ID}" || ${TRIGGERING_ACTOR} != "${MAINTAINER_LOGIN}" ]]; then
-              echo '::error::Only the maintainer may vouch for the changes since the last deployment.'
-              exit 1
-            fi
-            echo '::notice::The maintainer vouched for every change up to this commit.'
-            echo 'base=' >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-
           # every page of deployments, newest first; an API failure fails here
           gh api --paginate "repos/${REPOSITORY}/deployments?environment=github-pages&per_page=100" \
             --jq '.[] | "\(.id) \(.sha)"' > "${RUNNER_TEMP}/deployments"
@@ -166,146 +98,23 @@ jobs:
             state=$(gh api "repos/${REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')
             if [[ ${state} == success ]]; then base=${sha}; break; fi
           done < "${RUNNER_TEMP}/deployments"
-          if [[ -z ${base} ]] || ! git merge-base --is-ancestor "${base}" "${HEAD_SHA}"; then
-            echo "::error::No successful github-pages deployment is an ancestor of ${HEAD_SHA} (found '${base}'). The maintainer dispatches this workflow with vouch."
-            exit 1
+          if [[ -n ${base} ]] && ! git merge-base --is-ancestor "${base}" "${HEAD_SHA}"; then
+            echo "::warning::The last deployment ${base} is no ancestor of ${HEAD_SHA}: no page of it is checked to be gone."
+            base=
           fi
           echo "base=${base}" >> "${GITHUB_OUTPUT}"
-          echo "Last deployed: ${base}"
-
-          # pushes to main with their GitHub-authenticated actor; the push of
-          # HEAD may take a moment to appear
-          for attempt in 1 2 3 4 5 6; do
-            gh api --paginate "repos/${REPOSITORY}/activity?ref=refs/heads/main&per_page=100" \
-              --jq '.[] | [.activity_type, .before, .after, (.actor.login // ""), ((.actor.id // 0) | tostring), .timestamp] | @tsv' \
-              > "${work}/activity"
-            if awk -F '\t' -v head="${HEAD_SHA}" '$3 == head { found = 1 } END { exit !found }' "${work}/activity"; then
-              break
-            fi
-            [[ ${attempt} == 6 ]] || sleep 10
-          done
-
-          python3 -I - "${base}" "${HEAD_SHA}" "${work}" <<'PY'
-          import os, subprocess, sys
-
-          base, head, work = sys.argv[1:]
-          maintainer = (os.environ["MAINTAINER_LOGIN"], os.environ["MAINTAINER_ID"])
-          zero = "0" * 40
-
-          def git(*args):
-              return subprocess.run(["git", *args], capture_output=True, check=True).stdout
-
-          def names(raw):
-              return [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
-
-          # main must be linear: a merge could hide a commit from the pushes
-          if git("rev-list", "--merges", f"{base}..{head}").strip():
-              print(f"::error::{base[:7]}..{head[:7]} holds merge commits; main must be linear. "
-                    "The maintainer dispatches this workflow with vouch.")
-              sys.exit(1)
-          commits = git("rev-list", "--reverse", f"{base}..{head}").decode().split()
-          index = {c: i for i, c in enumerate(commits)}
-
-          # every commit belongs to the push that brought it; a commit no
-          # push accounts for is a publisher's
-          pusher = {}
-          for line in open(f"{work}/activity", encoding="utf-8"):
-              kind, before, after, login, uid, stamp = line.rstrip("\n").split("\t")
-              if after not in index:
-                  continue
-              if before == zero or subprocess.run(["git", "cat-file", "-e", before + "^{commit}"]).returncode:
-                  print(f"{after[:7]}: no usable 'before' ({kind}); its commits stay unattributed")
-                  continue
-              brought = git("rev-list", f"{before}..{after}").decode().split()
-              print(f"{stamp} {kind} {before[:7]}..{after[:7]} by {login} ({uid}): {len(brought)} commits")
-              for c in brought:
-                  if c in index:
-                      pusher.setdefault(c, set()).add((login, uid))
-
-          writer, touched = {}, []
-          for c in commits:
-              who = pusher.get(c, set())
-              trusted = who == {maintainer}
-              if not trusted:
-                  print(f"{c[:7]}: not the maintainer's ({', '.join(sorted(l for l, _ in who)) or 'no push found'})")
-              for path in names(git("diff-tree", "--no-commit-id", "--name-only", "--no-renames", "-r", "-z", c)):
-                  writer[path] = trusted
-                  touched.append((c, path))
-
-          bad = False
-          final = [p for p in names(git("diff", "--name-only", "--no-renames", "-z", base, head))
-                   if not writer.get(p, False)]
-          changes = [(c, p) for c, p in touched if not writer[p] and pusher.get(c, set()) != {maintainer}]
-          with open(f"{work}/untrusted", "w", encoding="utf-8") as paths, \
-               open(f"{work}/transitions", "w", encoding="utf-8") as transitions:
-              for p in sorted(set(final) | {p for _, p in changes}):
-                  if not p.isprintable() or not p.isascii():
-                      print(f"::error::A publisher push added a path with unusual characters: {p!r}")
-                      bad = True
-                      continue
-                  paths.write(p + "\n")
-                  print(f"publisher-written: {p}")
-              for c, p in changes:
-                  if p.isprintable() and p.isascii():
-                      transitions.write(f"{c}\t{p}\n")
-          print(f"{len(commits)} commits since {base[:7]}, {len(final)} publisher-written paths")
-          sys.exit(1 if bad else 0)
-          PY
-
-      # A1: in this file, not in a candidate script
-      - name: Check that publishers changed entries, cards and files of versions only
-        env:
-          UNTRUSTED: ${{ runner.temp }}/gate/untrusted
-        run: |
-          set -euo pipefail
-          status=0
-          grep -Ev -e "${ENTRY_PATH}" -e "${CARD_PATH}" -e "${HISTORY_PATH}" "${UNTRUSTED}" > "${RUNNER_TEMP}/gate/outside" || status=$?
-          case ${status} in
-            1) echo "$(wc -l < "${UNTRUSTED}") publisher-written entries, cards and files of versions" ;;
-            0)
-              while IFS= read -r path; do
-                printf '::error::A push not by the maintainer changed %q; only modules/<module path>.json, catalog/<name>/{index.json,thumb.png} and history/<name>/<tag>.json are open to publishers.\n' "${path}"
-              done < "${RUNNER_TEMP}/gate/outside"
-              exit 1
-              ;;
-            *) echo '::error::Cannot read the list of publisher-written paths.'; exit 1 ;;
-          esac
+          echo "Last deployed: ${base:-none}"
 
       # the check of the catalog by vanity-action at the version this file
       # pins: hugs.json, every record against the contract, its bytes, the
-      # invariants of modules/, the agreement of the records, and the
-      # admission of the published records by PUB_VANITY, the owner's
-      # registry of publishers, read into the environment of this step
+      # invariants of modules/ and the agreement of the records, one module
+      # name to one repository_id among them, on the whole tree
       - name: Set up Node.js environment
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24 }
       - name: Check the catalog
-        env:
-          PUB_VANITY: ${{ vars.PUB_VANITY }}
-        run: npx --yes github:octomation/vanity-action#f270d1f014ac1c00367b720bd172a64666a95a92 vet . # v0.2.3
+        run: npx --yes github:octomation/vanity-action#45cf5bd1e76b59b7d067b9b1f4ff9b735d84bb0d vet . # v0.3.0
 
-      # the validator of the last deployed revision judges the publishers; a
-      # card and its files of versions keep the repository_id the owner's
-      # registry admits for its name. The registry is a variable of the
-      # organization, PUB_VANITY, read into the environment of this step and
-      # of the check of the catalog above, and passed to no action as an input
-      - name: Check publisher-written entries with the deployed validator
-        env:
-          BASE: ${{ steps.attribute.outputs.base }}
-          PUB_VANITY: ${{ vars.PUB_VANITY }}
-          WORK: ${{ runner.temp }}/gate
-        run: |
-          set -euo pipefail
-          [[ -s ${WORK}/untrusted ]] || { echo 'No publisher-written entries.'; exit 0; }
-          mkdir -p "${RUNNER_TEMP}/trusted"
-          if ! git cat-file blob "${BASE}:bin/catalog.py" > "${RUNNER_TEMP}/trusted/catalog.py"; then
-            echo "::error::${BASE} has no bin/catalog.py to judge publisher-written entries; the maintainer dispatches with vouch."
-            exit 1
-          fi
-          python3 -I "${RUNNER_TEMP}/trusted/catalog.py" --root "${GITHUB_WORKSPACE}" check \
-            --untrusted-from "${WORK}/untrusted" --transitions-from "${WORK}/transitions"
-
-      # bin/ is the maintainer's now (the step above passed), so it may run;
       # releases displace the seeds (version null) dumped from the submodules
       - name: Report the self-publishing progress
         run: python3 -I bin/catalog.py --root . progress --summary "${GITHUB_STEP_SUMMARY}"
@@ -325,7 +134,7 @@ jobs:
 
   build:
     name: Building
-    needs: [ gate ]
+    needs: [ check ]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -337,7 +146,7 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
       - name: Set up GitHub Pages
         id: pages
@@ -404,11 +213,11 @@ jobs:
 
   # whether this build goes live (bin/lib/site/current.sh), decided in a job
   # of its own: a job of the environment github-pages leaves a deployment of
-  # the commit of the event even when it deploys nothing, and the gate and
+  # the commit of the event even when it deploys nothing, and the checks and
   # the check of the live site take the last successful one for the live site
   ready:
     name: Deciding the deploy
-    needs: [ gate, build ]
+    needs: [ check, build ]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -420,20 +229,20 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
       - name: Check that main has not moved on
         id: current
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ needs.gate.outputs.sha }}
-          STARTED: ${{ needs.gate.outputs.started }}
+          HEAD_SHA: ${{ needs.check.outputs.sha }}
+          STARTED: ${{ needs.check.outputs.started }}
         run: bin/lib/site/current.sh "${REPOSITORY}" "${HEAD_SHA}" "${STARTED}" >> "${GITHUB_OUTPUT}"
 
   deploy:
     name: Deploying
-    needs: [ gate, build, ready ]
+    needs: [ check, build, ready ]
     if: ${{ needs.ready.outputs.deployed == 'true' }}
     concurrency:
       group: pages-deploy
@@ -454,7 +263,7 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
       # ready said yes; a newer site may have gone live while this one waited
       # for its turn (pages-deploy): then fail, never go live over it and
@@ -464,25 +273,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ needs.gate.outputs.sha }}
-          STARTED: ${{ needs.gate.outputs.started }}
+          HEAD_SHA: ${{ needs.check.outputs.sha }}
+          STARTED: ${{ needs.check.outputs.started }}
         run: |
           set -euo pipefail
           if ! bin/lib/site/current.sh "${REPOSITORY}" "${HEAD_SHA}" "${STARTED}" live >/dev/null; then
             echo "::error::A site went live after this run started (${STARTED}), while it waited for its turn: this run does not go over it."
             exit 1
           fi
-      # a re-run of an old run's deploy job skips the gate: never go back
+      # a re-run of an old run's deploy job skips the checks: never go back
       - name: Check that the live site is not newer
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          HEAD_SHA: ${{ needs.gate.outputs.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          ACTOR: ${{ github.actor }}
-          ACTOR_ID: ${{ github.actor_id }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          VOUCH: ${{ github.event_name == 'workflow_dispatch' && inputs.vouch || false }}
+          HEAD_SHA: ${{ needs.check.outputs.sha }}
         run: |
           set -euo pipefail
           # every page of deployments, newest first; an API failure fails here
@@ -494,15 +298,8 @@ jobs:
             if [[ ${state} == success ]]; then base=${sha}; break; fi
           done < "${RUNNER_TEMP}/deployments"
           if [[ -z ${base} ]]; then
-            # the first deployment: only on the maintainer's vouch, checked again
-            # on every attempt (a re-run may be triggered by someone else)
-            if [[ ${VOUCH} == true && ${EVENT_NAME} == workflow_dispatch && ${ACTOR} == "${MAINTAINER_LOGIN}" &&
-                  ${ACTOR_ID} == "${MAINTAINER_ID}" && ${TRIGGERING_ACTOR} == "${MAINTAINER_LOGIN}" ]]; then
-              echo '::notice::No deployment yet; the maintainer vouched for the first one.'
-              exit 0
-            fi
-            echo '::error::No successful github-pages deployment found; the maintainer dispatches with vouch for the first one.'
-            exit 1
+            echo '::notice::No deployment yet: this is the first one.'
+            exit 0
           fi
           status=$(gh api "repos/${REPOSITORY}/compare/${base}...${HEAD_SHA}" --jq .status)
           case ${status} in
@@ -523,7 +320,7 @@ jobs:
   # Pages answers from a CDN with a 10-minute cache: retry, do not ignore
   live:
     name: Verifying the live site
-    needs: [ gate, deploy ]
+    needs: [ check, deploy ]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -533,7 +330,7 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.gate.outputs.sha }}
+          ref: ${{ needs.check.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       # the manifest of the build that went live, from the job that built it
@@ -546,7 +343,7 @@ jobs:
       # that run's to verify, and a failure here is a notice, not a failure
       - name: Verify every published package
         env:
-          BASE: ${{ needs.gate.outputs.base }}
+          BASE: ${{ needs.check.outputs.base }}
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           DEPLOYED_AT: ${{ needs.deploy.outputs.deployed_at }}
@@ -576,11 +373,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 bin/pages.py pinning
 
-  # inline, not a local action: main may hold a publisher's change that the
-  # gate rejected, and this job holds the Slack webhook
+  # inline, not a local action: main may hold a change the checks rejected,
+  # and this job holds the Slack webhook
   notify:
     name: Notifying
-    needs: [ gate, build, ready, deploy, live ]
+    needs: [ check, build, ready, deploy, live ]
     runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
     env:
