@@ -281,34 +281,15 @@ jobs:
             echo "::error::A site went live after this run started (${STARTED}), while it waited for its turn: this run does not go over it."
             exit 1
           fi
-      # a re-run of an old run's deploy job skips the checks: never go back
+      # a re-run of an old run's deploy job skips the checks: never go back.
+      # A live commit that main lost to a rewrite gives way to the head of
+      # main (bin/lib/site/newer.sh)
       - name: Check that the live site is not newer
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ needs.check.outputs.sha }}
-        run: |
-          set -euo pipefail
-          # every page of deployments, newest first; an API failure fails here
-          gh api --paginate "repos/${REPOSITORY}/deployments?environment=github-pages&per_page=100" \
-            --jq '.[] | "\(.id) \(.sha)"' > "${RUNNER_TEMP}/deployments"
-          base=
-          while read -r id sha; do
-            state=$(gh api "repos/${REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')
-            if [[ ${state} == success ]]; then base=${sha}; break; fi
-          done < "${RUNNER_TEMP}/deployments"
-          if [[ -z ${base} ]]; then
-            echo '::notice::No deployment yet: this is the first one.'
-            exit 0
-          fi
-          status=$(gh api "repos/${REPOSITORY}/compare/${base}...${HEAD_SHA}" --jq .status)
-          case ${status} in
-            identical | ahead) echo "${HEAD_SHA} is ${status} of the live ${base}" ;;
-            *)
-              echo "::error::${HEAD_SHA} is ${status} of the live ${base}: refusing to roll the site back."
-              exit 1
-              ;;
-          esac
+        run: bin/lib/site/newer.sh "${REPOSITORY}" "${HEAD_SHA}"
       - name: Deploy it to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bin/lib/site/current.sh and superseded.sh against a fake gh: whether a
+"""bin/lib/site/current.sh, newer.sh and superseded.sh against a fake gh: whether a
 build goes live, and whether a failed live check saw a newer site."""
 
 import json
@@ -90,6 +90,62 @@ class Site(unittest.TestCase):
         self.assertEqual(self.run_sh("superseded.sh", "o/r", "2026-12-06T00:02:00Z", answers=newer)[0], 0)
         own = self.deployments("2026-12-06T00:01:00Z")
         self.assertEqual(self.run_sh("superseded.sh", "o/r", "2026-12-06T00:02:00Z", answers=own)[0], 1)
+
+    def live(self, commit, status, main=None):
+        # one successful deployment of commit; the compare of it with SHA
+        answers = {DEPLOYMENTS: [{"id": 0, "sha": commit}], f"{DEPLOYMENTS}/0/statuses": [{"state": "success"}],
+                   f"repos/o/r/compare/{commit}...{SHA}": {"status": status}}
+        if main:
+            answers["repos/o/r/commits/main"] = {"sha": main}
+        return answers
+
+    def test_newer_lets_the_head_go_over_an_older_site(self):
+        for status in ("ahead", "identical"):
+            self.assertEqual(self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, status))[0], 0, status)
+
+    def test_newer_refuses_a_roll_back(self):
+        code, out = self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, "behind"))
+        self.assertEqual(code, 1)
+        self.assertIn("roll the site back", out)
+
+    def test_newer_lets_the_head_of_a_rewritten_main_replace_a_lost_site(self):
+        # main reworded and pushed with force after the deploy: the live
+        # commit is in no history of main, the head of main is the site
+        code, out = self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, "diverged", main=SHA))
+        self.assertEqual(code, 0)
+        self.assertIn("main was rewritten", out)
+
+    def test_newer_refuses_a_diverged_commit_that_is_not_the_head(self):
+        code, out = self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, "diverged", main="c" * 40))
+        self.assertEqual(code, 1)
+        self.assertIn("not the head of main", out)
+
+    def test_newer_fails_when_the_api_fails(self):
+        self.assertNotEqual(self.run_sh("newer.sh", "o/r", SHA, answers={})[0], 0)
+
+    def test_newer_treats_a_live_commit_it_cannot_compare_as_lost(self):
+        answers = self.live(MAIN, "diverged", main=SHA)
+        del answers[f"repos/o/r/compare/{MAIN}...{SHA}"]
+        self.assertEqual(self.run_sh("newer.sh", "o/r", SHA, answers=answers)[0], 0)
+        answers["repos/o/r/commits/main"] = {"sha": "c" * 40}
+        self.assertEqual(self.run_sh("newer.sh", "o/r", SHA, answers=answers)[0], 1)
+
+    def test_newer_fails_when_main_cannot_be_read(self):
+        self.assertNotEqual(self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, "diverged"))[0], 0)
+
+    def test_newer_refuses_an_unknown_status_without_a_roll_back(self):
+        code, out = self.run_sh("newer.sh", "o/r", SHA, answers=self.live(MAIN, "null"))
+        self.assertEqual(code, 1)
+        self.assertNotIn("roll the site back", out)
+
+    def test_newer_takes_the_last_successful_deployment(self):
+        answers = self.live(MAIN, "ahead")
+        answers[DEPLOYMENTS] = [{"id": 1, "sha": "c" * 40}, {"id": 0, "sha": MAIN}]
+        answers[f"{DEPLOYMENTS}/1/statuses"] = [{"state": "failure"}]
+        self.assertEqual(self.run_sh("newer.sh", "o/r", SHA, answers=answers)[0], 0)
+
+    def test_newer_lets_the_first_deployment_go(self):
+        self.assertEqual(self.run_sh("newer.sh", "o/r", SHA, answers={DEPLOYMENTS: []})[0], 0)
 
     def test_site_paths_are_the_paths_of_the_delivery(self):
         # a newer commit counts only when it changes what the site is built
