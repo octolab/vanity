@@ -277,7 +277,7 @@ jobs:
       # admission of the published records by PUB_VANITY, the owner's
       # registry of publishers, read into the environment of this step
       - name: Set up Node.js environment
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Check the catalog
         env:
@@ -362,7 +362,7 @@ jobs:
       # of the root module, modules.yml and its own files under _hub/; the
       # manifest holds the SHA-256 of every file it wrote, by its address
       - name: Set up Node.js environment
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
         uses: octolab/hugs@f0940a33c19fc6de93fe43b35306fcff6b87c356 # v0.1.0
