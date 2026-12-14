@@ -7,8 +7,7 @@ is proven or moved into an issue.
 
 ## Kept on purpose
 
-Decided during the promises pass of 2026-11-10, not open work; the promises
-are the issues #503–#507. Revisit only with a new pass:
+Not open work; the promises behind these choices are the issues #503–#507:
 tablo is declared in two repositories; dotapps, telemost, go-markdown and
 go-yaml keep template paths; 14 projects stay on `github.com/kamilsk/…`; the
 history of `octolab/protocol` diverges from its tags; tags without the `v`
