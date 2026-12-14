@@ -131,6 +131,14 @@ A project that publishes here promises:
   only names the repository for the reader. `publish` of vanity-action
   reads it; this showcase does not.
 - A tag ruleset protecting `v*` in the project, where the plan allows it.
+- The rulesets of octolab/vanity, all active: `main` for branch `main`,
+  rules restrict deletions, require linear history and require signed
+  commits, no bypass; `main rewrites` for branch `main`, rule block force
+  pushes, bypass the repository admin role, always, so the maintainer can
+  reword a pushed commit and nothing else rewrites `main` (a bypass covers
+  every rule of its ruleset, hence a ruleset of its own); `release tags` for
+  `refs/tags/*--v*` and `refs/tags/**/*--v*`, rules restrict updates and
+  restrict deletions, no bypass, so creation stays open to `publish`.
 
 ## 🗂 Records
 
