@@ -110,7 +110,7 @@ jobs:
       # invariants of modules/ and the agreement of the records, one module
       # name to one repository_id among them, on the whole tree
       - name: Set up Node.js environment
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Check the catalog
         run: npx --yes github:octomation/vanity-action#45cf5bd1e76b59b7d067b9b1f4ff9b735d84bb0d vet . # v0.3.0
@@ -171,7 +171,7 @@ jobs:
       # of the root module, modules.yml and its own files under _hub/; the
       # manifest holds the SHA-256 of every file it wrote, by its address
       - name: Set up Node.js environment
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
         uses: octolab/hugs@f0940a33c19fc6de93fe43b35306fcff6b87c356 # v0.1.0
