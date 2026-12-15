@@ -234,16 +234,16 @@ the fact:
 
 1. `publish` of vanity-action admits a publisher by `PUB_VANITY`, the
    owner's organization variable, and keeps the names by `ownership.yml`.
-2. **Continuous delivery** checks the tree at the head of `main`, whoever
+2. **Continuous delivery** checks the tree at the commit of its event, whoever
    pushed it: `vanity-action vet` at the commit the workflow pins (every
    record against the contract, one module name to one `repository_id` of
    its line in `ownership.yml` among them), the paths of the modules (`bin/catalog.py paths`) and the
    check of Hugs. It judges no push and reads no `PUB_VANITY`.
 3. Then Hugs builds the site; `bin/verify.py` holds the build to its
-   manifest and every import page to the entries; the deploy refuses a
-   commit older than the live site (a re-run of an old run) and does not
-   deploy when `main` has moved on with commits that change what the site is
-   built from (their own run deploys them), and the live site must serve
+   manifest and every import page to the entries; the guard of Hugs in the
+   deploy job refuses a commit older than the live site (a re-run of an old
+   run) and lets the head of a rewritten `main` replace it; every queued run
+   deploys its own commit, and the live site must serve
    this build's `modules.yml` and index, every import page of its manifest,
    and a 404 for every page of the last deployment this build dropped.
 

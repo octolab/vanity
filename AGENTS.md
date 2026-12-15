@@ -57,7 +57,7 @@ These hold for every page; `bin/verify.py` fails the delivery otherwise:
 
 A record that breaks the rules stops the delivery before the build:
 `vanity-action vet`, the paths of the modules, then the check of Hugs, all
-on the tree at the head of `main`, whoever pushed it.
+on the tree at the commit of the run's event, whoever pushed it.
 
 ## A new module
 
@@ -118,6 +118,26 @@ compares it too (`bin/pages.py pinning`): a difference fails with the `gh`
 command, and a token that may not read it (HTTP 403, as the workflow's)
 only warns. The full check is local, as an admin of the repository: run
 `python3 bin/pages.py pinning` with your own `gh` signed in (`gh auth status`).
+
+## The guard of the deploy
+
+Every run builds the commit of its event, the one `actions/deploy-pages`
+records. The deploy job runs the guard of Hugs (`command: guard` of `uses:
+octolab/hugs@<sha>`) as its last step before the deploy, so a re-run of an
+old run's deploy job runs it again. It refuses a commit other than the one
+of the event, one not on `main`, one behind the live site (the last
+successful `github-pages` deployment) or diverged from it unless it is the
+head of `main` (a rewound or rewritten `main` deploys with a warning), and
+any build once a successful deployment was created after its run started. It
+holds while the runs take turns in groups that cancel nothing and keep up to
+100 runs waiting (`queue: max`; `.github/actionlint.yaml` lets actionlint
+1.7.12, which does not know the key, pass it). A run made before the guard
+can still be re-run with its own workflow file for 30 days. This repository
+keeps no copy of it. Every queued run deploys its own commit, as in every
+other showcase, and checks the live site before the next run deploys. It
+also holds the build to every newer deployment that may have gone live, and
+refuses an artifact of an earlier attempt (re-run all jobs); the full rules
+and the way out are in octolab/hugs, `hub/README.md`.
 
 ## Ground rules
 
