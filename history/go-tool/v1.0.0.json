@@ -11,7 +11,10 @@
   "links": {
     "release": "https://github.com/octomation/go-tool/releases/tag/v1.0.0"
   },
-  "notes": null,
+  "notes": {
+    "url": "https://go-tool.octolab.org/changelog/v1.0.0/",
+    "slogan": "From Cobra command to published CLI"
+  },
   "written_by": "octomation/vanity-action@v0.3.0",
   "module": "go.octolab.org/template/tool",
   "main_packages": [
