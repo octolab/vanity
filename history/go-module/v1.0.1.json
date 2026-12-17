@@ -11,7 +11,10 @@
   "links": {
     "release": "https://github.com/octomation/go-module/releases/tag/v1.0.1"
   },
-  "notes": null,
+  "notes": {
+    "url": "https://go-module.octolab.org/changelog/v1.0.1/",
+    "slogan": "A modern starting point for Go modules"
+  },
   "written_by": "octomation/vanity-action@v0.3.0",
   "module": "go.octolab.org/template/module",
   "main_packages": []

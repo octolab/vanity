@@ -28,7 +28,16 @@
     "upstream": null,
     "license": "MIT"
   },
-  "neighbors": [],
+  "neighbors": [
+    {
+      "type": "changelog",
+      "showcase": "octolab/changelog",
+      "name": "go-module",
+      "tag": "v1.0.1",
+      "notes": "https://go-module.octolab.org/changelog/v1.0.1/",
+      "slogan": "A modern starting point for Go modules"
+    }
+  ],
   "thumb": "thumb.png",
   "module": "go.octolab.org/template/module",
   "main_packages": [],
