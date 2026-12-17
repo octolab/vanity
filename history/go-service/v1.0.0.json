@@ -11,7 +11,10 @@
   "links": {
     "release": "https://github.com/octomation/go-service/releases/tag/v1.0.0"
   },
-  "notes": null,
+  "notes": {
+    "url": "https://go-service.octolab.org/changelog/v1.0.0/",
+    "slogan": "A Go service from source to container"
+  },
   "written_by": "octomation/vanity-action@v0.3.0",
   "module": "go.octolab.org/template/service",
   "main_packages": [
