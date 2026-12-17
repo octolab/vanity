@@ -18,14 +18,16 @@
     "/internal/server"
   ],
   "topics": [
+    "family--octolab",
     "go",
     "golang",
     "hacktoberfest",
     "octolab",
     "quick-start",
     "service",
-    "template"
+    "template",
+    "theme--go-toolkit"
   ],
-  "version": null,
-  "commit": "b6dcd5347af2b408eedda8967a49b4efb93c7856"
+  "version": "v1.0.0",
+  "commit": "66bd17bbaa94e2b2b9c37e53c53a89c872940c14"
 }

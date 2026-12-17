@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "type": "vanity",
-  "profile": "derived",
+  "profile": "published",
   "repository_id": 256576533,
   "repository": "octomation/go-service",
-  "tag": null,
-  "sha": null,
-  "published_at": null,
-  "slogan": null,
+  "tag": "v1.0.0",
+  "sha": "66bd17bbaa94e2b2b9c37e53c53a89c872940c14",
+  "published_at": "2026-12-17T12:38:30Z",
+  "slogan": "A Go service from source to container",
   "links": {
-    "release": null
+    "release": "https://github.com/octomation/go-service/releases/tag/v1.0.0"
   },
-  "written_by": "octomation/vanity-action@v0.2.0",
+  "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
     "name": "go-service",
-    "title": null,
-    "about": "Template for a typical service written on Go.",
-    "description": "Template for a typical service written on Go.",
+    "title": "Typical Go service",
+    "about": "Template for a typical service written in Go.",
+    "description": "Template for a typical service written in Go.",
     "emoji": "\ud83d\udcd0",
     "url": "https://go-service.octolab.org/",
     "kind": "template",
@@ -28,7 +28,8 @@
     "upstream": null,
     "license": "MIT"
   },
-  "thumb": null,
+  "neighbors": [],
+  "thumb": "thumb.png",
   "module": "go.octolab.org/template/service",
   "main_packages": [
     "go.octolab.org/template/service/cmd/client",
@@ -44,15 +45,5 @@
     "go.octolab.org/template/service/internal/config",
     "go.octolab.org/template/service/internal/generated",
     "go.octolab.org/template/service/internal/server"
-  ],
-  "neighbors": [
-    {
-      "type": "brew",
-      "showcase": "octolab/homebrew-tap",
-      "name": "service",
-      "tag": null,
-      "package": "formula",
-      "service": false
-    }
   ]
 }
