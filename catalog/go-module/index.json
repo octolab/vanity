@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "type": "vanity",
-  "profile": "derived",
+  "profile": "published",
   "repository_id": 190747443,
   "repository": "octomation/go-module",
-  "tag": "v1.0.0",
-  "sha": "cbfd1cf2c40972ed4f07c5b0b4944f2815e65092",
-  "published_at": "2023-04-24T18:07:07Z",
-  "slogan": null,
+  "tag": "v1.0.1",
+  "sha": "4e55c21aac78756ffe63579dae39d49f4bc97eb6",
+  "published_at": "2026-12-17T11:48:10Z",
+  "slogan": "A modern starting point for Go modules",
   "links": {
-    "release": "https://github.com/octomation/go-module/releases/tag/v1.0.0"
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.0.1"
   },
-  "written_by": "octomation/vanity-action@v0.2.0",
+  "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
     "name": "go-module",
-    "title": null,
-    "about": "Template for a typical module written on Go.",
-    "description": "Template for a typical module written on Go.",
+    "title": "Typical Go module",
+    "about": "Template for a typical module written in Go.",
+    "description": "Template for a typical module written in Go.",
     "emoji": "\ud83d\udcd0",
     "url": "https://go-module.octolab.org/",
     "kind": "template",
@@ -28,11 +28,11 @@
     "upstream": null,
     "license": "MIT"
   },
-  "thumb": null,
+  "neighbors": [],
+  "thumb": "thumb.png",
   "module": "go.octolab.org/template/module",
   "main_packages": [],
   "packages": [
     "go.octolab.org/template/module"
-  ],
-  "neighbors": []
+  ]
 }

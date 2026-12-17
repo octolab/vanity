@@ -11,14 +11,16 @@
   ],
   "topics": [
     "awesome-go",
+    "family--octolab",
     "go",
     "golang",
     "hacktoberfest",
     "module",
     "octolab",
     "quick-start",
-    "template"
+    "template",
+    "theme--go-toolkit"
   ],
-  "version": "v1.0.0",
-  "commit": "cbfd1cf2c40972ed4f07c5b0b4944f2815e65092"
+  "version": "v1.0.1",
+  "commit": "4e55c21aac78756ffe63579dae39d49f4bc97eb6"
 }
