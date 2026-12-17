@@ -6,4 +6,7 @@
 go.work.sum
 
 # agents
-/.agents/
+.agents
+.claude
+.codex
+.mcp.json
