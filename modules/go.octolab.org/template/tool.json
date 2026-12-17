@@ -15,14 +15,16 @@
   ],
   "topics": [
     "cli",
+    "family--octolab",
     "go",
     "golang",
     "hacktoberfest",
     "octolab",
     "quick-start",
     "template",
+    "theme--go-toolkit",
     "tool"
   ],
-  "version": null,
-  "commit": "3bf8e20fef6da69943737cc38d484765aed6736c"
+  "version": "v1.0.0",
+  "commit": "a6e8ccea9833677dfc101988c3cb6ad0c20ff34f"
 }

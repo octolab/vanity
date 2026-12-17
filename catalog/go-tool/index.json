@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "type": "vanity",
-  "profile": "derived",
+  "profile": "published",
   "repository_id": 229588315,
   "repository": "octomation/go-tool",
-  "tag": null,
-  "sha": null,
-  "published_at": null,
-  "slogan": null,
+  "tag": "v1.0.0",
+  "sha": "a6e8ccea9833677dfc101988c3cb6ad0c20ff34f",
+  "published_at": "2026-12-17T12:42:32Z",
+  "slogan": "From Cobra command to published CLI",
   "links": {
-    "release": null
+    "release": "https://github.com/octomation/go-tool/releases/tag/v1.0.0"
   },
-  "written_by": "octomation/vanity-action@v0.2.0",
+  "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
     "name": "go-tool",
-    "title": null,
-    "about": "Template for a typical CLI-tool written on Go.",
-    "description": "Template for a typical CLI-tool written on Go.",
+    "title": "Typical Go tool",
+    "about": "Template for a typical CLI-tool written in Go.",
+    "description": "Template for a typical CLI-tool written in Go.",
     "emoji": "\ud83d\udcd0",
     "url": "https://go-tool.octolab.org/",
     "kind": "template",
@@ -28,7 +28,8 @@
     "upstream": null,
     "license": "MIT"
   },
-  "thumb": null,
+  "neighbors": [],
+  "thumb": "thumb.png",
   "module": "go.octolab.org/template/tool",
   "main_packages": [
     "go.octolab.org/template/tool"
@@ -39,6 +40,5 @@
     "go.octolab.org/template/tool/internal/command",
     "go.octolab.org/template/tool/internal/command/demo",
     "go.octolab.org/template/tool/internal/config"
-  ],
-  "neighbors": []
+  ]
 }

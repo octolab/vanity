@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 229588315,
+  "tag": "v1.0.0",
+  "sha": "a6e8ccea9833677dfc101988c3cb6ad0c20ff34f",
+  "published_at": "2026-12-17T12:42:32Z",
+  "listed_at": "2026-12-17T12:43:16Z",
+  "slogan": "From Cobra command to published CLI",
+  "links": {
+    "release": "https://github.com/octomation/go-tool/releases/tag/v1.0.0"
+  },
+  "notes": null,
+  "written_by": "octomation/vanity-action@v0.3.0",
+  "module": "go.octolab.org/template/tool",
+  "main_packages": [
+    "go.octolab.org/template/tool"
+  ]
+}
