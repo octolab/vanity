@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 256576533,
   "repository": "octomation/go-service",
-  "tag": "v1.0.0",
-  "sha": "66bd17bbaa94e2b2b9c37e53c53a89c872940c14",
-  "published_at": "2026-12-17T12:38:30Z",
-  "slogan": "A Go service from source to container",
+  "tag": "v1.1.0",
+  "sha": "7f59f83b3830b8fbce2f753fc7434ad160a5735d",
+  "published_at": "2026-12-18T07:03:24Z",
+  "slogan": "From a tag to the showcases",
   "links": {
-    "release": "https://github.com/octomation/go-service/releases/tag/v1.0.0"
+    "release": "https://github.com/octomation/go-service/releases/tag/v1.1.0"
   },
   "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
@@ -33,7 +33,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "go-service",
-      "tag": "v1.0.0",
+      "tag": "v1.1.0",
       "package": "formula",
       "service": false
     },
@@ -41,15 +41,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-service",
-      "tag": "v1.0.0",
-      "notes": "https://go-service.octolab.org/changelog/v1.0.0/",
-      "slogan": "A Go service from source to container"
+      "tag": "v1.1.0",
+      "notes": "https://go-service.octolab.org/changelog/v1.1.0/",
+      "slogan": "From a tag to the showcases"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "go-service",
-      "tag": "v1.0.0",
+      "tag": "v1.1.0",
       "since": null,
       "platforms": [
         "darwin/amd64",
