@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 229588315,
   "repository": "octomation/go-tool",
-  "tag": "v1.0.0",
-  "sha": "a6e8ccea9833677dfc101988c3cb6ad0c20ff34f",
-  "published_at": "2026-12-17T12:42:32Z",
-  "slogan": "From Cobra command to published CLI",
+  "tag": "v1.1.0",
+  "sha": "9f27d3564d86d0a33190220be324a2eff45411d3",
+  "published_at": "2026-12-18T07:02:11Z",
+  "slogan": "From a tag to the showcases",
   "links": {
-    "release": "https://github.com/octomation/go-tool/releases/tag/v1.0.0"
+    "release": "https://github.com/octomation/go-tool/releases/tag/v1.1.0"
   },
   "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
@@ -33,7 +33,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "go-tool",
-      "tag": "v1.0.0",
+      "tag": "v1.1.0",
       "package": "formula",
       "service": false
     },
@@ -41,15 +41,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-tool",
-      "tag": "v1.0.0",
-      "notes": "https://go-tool.octolab.org/changelog/v1.0.0/",
-      "slogan": "From Cobra command to published CLI"
+      "tag": "v1.1.0",
+      "notes": "https://go-tool.octolab.org/changelog/v1.1.0/",
+      "slogan": "From a tag to the showcases"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "go-tool",
-      "tag": "v1.0.0",
+      "tag": "v1.1.0",
       "since": null,
       "platforms": [
         "darwin/amd64",

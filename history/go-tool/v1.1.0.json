@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 229588315,
+  "tag": "v1.1.0",
+  "sha": "9f27d3564d86d0a33190220be324a2eff45411d3",
+  "published_at": "2026-12-18T07:02:11Z",
+  "listed_at": "2026-12-18T07:03:34Z",
+  "slogan": "From a tag to the showcases",
+  "links": {
+    "release": "https://github.com/octomation/go-tool/releases/tag/v1.1.0"
+  },
+  "notes": {
+    "url": "https://go-tool.octolab.org/changelog/v1.1.0/",
+    "slogan": "From a tag to the showcases"
+  },
+  "written_by": "octomation/vanity-action@v0.3.0",
+  "module": "go.octolab.org/template/tool",
+  "main_packages": [
+    "go.octolab.org/template/tool"
+  ]
+}
