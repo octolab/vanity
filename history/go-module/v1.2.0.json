@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 190747443,
+  "tag": "v1.2.0",
+  "sha": "8329e5c73e0858ddd65f9d342e858ec357dad29a",
+  "published_at": "2026-12-19T06:59:38Z",
+  "listed_at": "2026-12-19T07:00:43Z",
+  "slogan": "A new site in the Typical Go family",
+  "links": {
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.0"
+  },
+  "notes": {
+    "url": "https://go-module.octolab.org/changelog/v1.2.0/",
+    "slogan": "A new site in the Typical Go family"
+  },
+  "written_by": "octomation/vanity-action@v0.3.0",
+  "module": "go.octolab.org/template/module",
+  "main_packages": []
+}
