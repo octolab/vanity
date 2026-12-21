@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 190747443,
   "repository": "octomation/go-module",
-  "tag": "v1.2.0",
-  "sha": "8329e5c73e0858ddd65f9d342e858ec357dad29a",
-  "published_at": "2026-12-19T06:59:38Z",
-  "slogan": "A new site in the Typical Go family",
+  "tag": "v1.2.1",
+  "sha": "3afdcf73778657520e662d8f6ad06421d2779d7c",
+  "published_at": "2026-12-21T12:40:55Z",
+  "slogan": "A site that agents and search engines read",
   "links": {
-    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.0"
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.1"
   },
   "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
@@ -33,9 +33,9 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-module",
-      "tag": "v1.2.0",
-      "notes": "https://go-module.octolab.org/changelog/v1.2.0/",
-      "slogan": "A new site in the Typical Go family"
+      "tag": "v1.2.1",
+      "notes": "https://go-module.octolab.org/changelog/v1.2.1/",
+      "slogan": "A site that agents and search engines read"
     }
   ],
   "thumb": "thumb.png",

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 190747443,
+  "tag": "v1.2.1",
+  "sha": "3afdcf73778657520e662d8f6ad06421d2779d7c",
+  "published_at": "2026-12-21T12:40:55Z",
+  "listed_at": "2026-12-21T12:42:05Z",
+  "slogan": "A site that agents and search engines read",
+  "links": {
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.1"
+  },
+  "notes": {
+    "url": "https://go-module.octolab.org/changelog/v1.2.1/",
+    "slogan": "A site that agents and search engines read"
+  },
+  "written_by": "octomation/vanity-action@v0.3.0",
+  "module": "go.octolab.org/template/module",
+  "main_packages": []
+}

@@ -21,6 +21,6 @@
     "template",
     "theme--go-toolkit"
   ],
-  "version": "v1.2.0",
-  "commit": "8329e5c73e0858ddd65f9d342e858ec357dad29a"
+  "version": "v1.2.1",
+  "commit": "3afdcf73778657520e662d8f6ad06421d2779d7c"
 }
