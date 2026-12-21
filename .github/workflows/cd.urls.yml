@@ -212,7 +212,7 @@ jobs:
         if: steps.all.outcome == 'failure'
         run: echo '::warning title=Resolve::A released module does not resolve through this build; see the step above. The deploy goes on.'
       - name: Upload the site
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         # one artifact per attempt: a re-run of the build never leaves deploy-pages two
         with: { name: 'github-pages-${{ github.run_attempt }}', path: _site }
       # the live check holds the site to this manifest, not to a build of its own
