@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 256576533,
   "repository": "octomation/go-service",
-  "tag": "v1.2.0",
-  "sha": "2da6cc63908a70d9fb56f94dcfa9d31bf0d158b6",
-  "published_at": "2026-12-19T07:05:51Z",
-  "slogan": "A new site in the Typical Go family",
+  "tag": "v1.2.1",
+  "sha": "f9605edd60a42b49b11e8f7cc186e0bad155e505",
+  "published_at": "2026-12-21T14:44:54Z",
+  "slogan": "A site that agents and search engines read",
   "links": {
-    "release": "https://github.com/octomation/go-service/releases/tag/v1.2.0"
+    "release": "https://github.com/octomation/go-service/releases/tag/v1.2.1"
   },
   "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
@@ -33,7 +33,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "go-service",
-      "tag": "v1.2.0",
+      "tag": "v1.2.1",
       "package": "formula",
       "service": false
     },
@@ -41,15 +41,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-service",
-      "tag": "v1.2.0",
-      "notes": "https://go-service.octolab.org/changelog/v1.2.0/",
-      "slogan": "A new site in the Typical Go family"
+      "tag": "v1.2.1",
+      "notes": "https://go-service.octolab.org/changelog/v1.2.1/",
+      "slogan": "A site that agents and search engines read"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "go-service",
-      "tag": "v1.2.0",
+      "tag": "v1.2.1",
       "since": null,
       "platforms": [
         "darwin/amd64",

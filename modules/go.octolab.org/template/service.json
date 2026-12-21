@@ -28,6 +28,6 @@
     "template",
     "theme--go-toolkit"
   ],
-  "version": "v1.2.0",
-  "commit": "2da6cc63908a70d9fb56f94dcfa9d31bf0d158b6"
+  "version": "v1.2.1",
+  "commit": "f9605edd60a42b49b11e8f7cc186e0bad155e505"
 }
