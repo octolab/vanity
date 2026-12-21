@@ -25,6 +25,6 @@
     "theme--go-toolkit",
     "tool"
   ],
-  "version": "v1.2.0",
-  "commit": "0a925f170c3419c6d1ec4e718e67e87793e43e7f"
+  "version": "v1.2.1",
+  "commit": "030591a1f29ca04063e3d88b57b39bcd2c365f97"
 }
