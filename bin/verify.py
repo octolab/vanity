@@ -250,6 +250,20 @@ def local(directory, modules, files, host):
         raise ValueError("The build has no modules.yml")
     if "404.html" not in files:
         raise ValueError("The build has no 404.html: Pages would answer a missing path with its own")
+    if "_hub/schema/catalog.v1.json" in files:
+        for path in ("llms.txt", "_hub/llms.txt", "robots.txt", "sitemap.xml"):
+            if path not in files:
+                raise ValueError(f"Missing discovery file {path}")
+        index = json.loads((directory / "index.json").read_text())
+        for item in index["items"]:
+            record = item["record"]
+            if not record or record not in files or record != item["page"] + "index.json":
+                raise ValueError(f"No record for {item['name']}")
+            card = json.loads((directory / record).read_text())
+            if card["name"] != item["name"] or card["version"] != item["version"] or card["channel"] != "vanity":
+                raise ValueError(f"Unexpected card at {record}")
+            if card["record"]["module"] == host and record != "_hub/root/index.json":
+                raise ValueError("The root module needs a card of its own")
     rendered_pages = pages_of(modules)
     pages = page_paths(files, host)
     missing = sorted(set(rendered_pages) - set(pages))

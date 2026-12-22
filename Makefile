@@ -21,8 +21,8 @@ compile:
 # bytes, the invariants of modules/ and the agreement of the records, on the
 # tree as it is; no PUB_VANITY is needed here. VET overrides the command,
 # e.g. VET='node <vanity-action>/bin/vanity-action.mjs vet' for a local copy.
-# pinned to the commit of vanity-action v0.3.0
-VET ?= npx --yes github:octomation/vanity-action\#45cf5bd1e76b59b7d067b9b1f4ff9b735d84bb0d vet
+# pinned to the commit of vanity-action v0.3.1
+VET ?= npx --yes github:octomation/vanity-action\#0c216a314e331f86fd5a0ccc021587b80c1cfc83 vet
 validate:
 	@ $(VET) .
 .PHONY: validate

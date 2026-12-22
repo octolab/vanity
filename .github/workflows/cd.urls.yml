@@ -118,7 +118,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Check the catalog
-        run: npx --yes github:octomation/vanity-action#45cf5bd1e76b59b7d067b9b1f4ff9b735d84bb0d vet . # v0.3.0
+        run: npx --yes github:octomation/vanity-action#0c216a314e331f86fd5a0ccc021587b80c1cfc83 vet . # v0.3.1
 
       # releases displace the seeds (version null) dumped from the submodules
       - name: Report the self-publishing progress
@@ -132,7 +132,7 @@ jobs:
       # record against the contract, the files they name, the agreement of a
       # card and its version, and no card or module on a path of the site
       - name: Check the showcase with Hugs
-        uses: octolab/hugs@580963b9f496b80d75e431438dacc1587fa20671 # v0.2.2
+        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
         with:
           command: check
           root: .
@@ -182,7 +182,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
-        uses: octolab/hugs@580963b9f496b80d75e431438dacc1587fa20671 # v0.2.2
+        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
         with:
           command: build
           root: .
@@ -251,7 +251,7 @@ jobs:
       # live commit that main lost to a rewind or a rewrite gives way to the
       # head of main, with a warning
       - name: Guard the live site
-        uses: octolab/hugs@580963b9f496b80d75e431438dacc1587fa20671 # v0.2.2
+        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
         with:
           command: guard
           sha: ${{ needs.check.outputs.sha }}

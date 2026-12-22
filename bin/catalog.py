@@ -36,7 +36,7 @@ MAX_SEGMENT, MAX_PATH = 100, 400
 # come from the manifest of the build (paths --manifest), not from this list;
 # it adds the collisions that differ only in case: one in the same case is
 # refused by the check of Hugs itself
-RESERVED = ("404", "icon.svg", "index.txt", "og.png", "robots.txt", "sitemap.xml")
+RESERVED = ("404", "icon.svg", "index.txt", "og.png", "llms.txt", "robots.txt", "sitemap.xml")
 
 
 def entry_path(module):

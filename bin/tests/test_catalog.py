@@ -135,6 +135,7 @@ class Paths(unittest.TestCase):
     def test_lengths_and_names_kept_free(self):
         host = "go.octolab.org"
         self.assertIsNone(catalog.reserved_problem("go.octolab.org/toolset/indexit", host))
+        self.assertIn("keeps at its root", catalog.reserved_problem(host + "/LLMS.txt/pkg", host))
         self.assertIsNone(catalog.reserved_problem("go.octolab.org", host))
         for path in ("go.octolab.org/robots.txt", "go.octolab.org/OG.png/x", "go.octolab.org/404"):
             with self.subTest(path):

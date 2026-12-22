@@ -26,7 +26,11 @@
     "archived": false,
     "fork": false,
     "upstream": null,
-    "license": "MIT"
+    "license": "MIT",
+    "guides": {
+      "human": "docs/",
+      "agent": "docs/agents/"
+    }
   },
   "neighbors": [
     {
