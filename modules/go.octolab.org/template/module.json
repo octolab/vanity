@@ -18,9 +18,10 @@
     "module",
     "octolab",
     "quick-start",
+    "series--typical-go",
     "template",
     "theme--go-toolkit"
   ],
-  "version": "v1.2.1",
-  "commit": "3afdcf73778657520e662d8f6ad06421d2779d7c"
+  "version": "v1.2.2",
+  "commit": "04f9a9d2e18a9b6e32880dc54cc6d1284d7b39f1"
 }

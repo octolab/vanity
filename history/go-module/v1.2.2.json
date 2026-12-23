@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 190747443,
+  "tag": "v1.2.2",
+  "sha": "04f9a9d2e18a9b6e32880dc54cc6d1284d7b39f1",
+  "published_at": "2026-12-23T09:19:13Z",
+  "listed_at": "2026-12-23T09:20:18Z",
+  "slogan": "Find the module template's guides",
+  "links": {
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.2"
+  },
+  "notes": {
+    "url": "https://go-module.octolab.org/changelog/v1.2.2/",
+    "slogan": "Find the module template's guides"
+  },
+  "written_by": "octomation/vanity-action@v0.3.1",
+  "module": "go.octolab.org/template/module",
+  "main_packages": []
+}

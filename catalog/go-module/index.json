@@ -4,14 +4,14 @@
   "profile": "published",
   "repository_id": 190747443,
   "repository": "octomation/go-module",
-  "tag": "v1.2.1",
-  "sha": "3afdcf73778657520e662d8f6ad06421d2779d7c",
-  "published_at": "2026-12-21T12:40:55Z",
-  "slogan": "A site that agents and search engines read",
+  "tag": "v1.2.2",
+  "sha": "04f9a9d2e18a9b6e32880dc54cc6d1284d7b39f1",
+  "published_at": "2026-12-23T09:19:13Z",
+  "slogan": "Find the module template's guides",
   "links": {
-    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.1"
+    "release": "https://github.com/octomation/go-module/releases/tag/v1.2.2"
   },
-  "written_by": "octomation/vanity-action@v0.3.0",
+  "written_by": "octomation/vanity-action@v0.3.1",
   "project": {
     "name": "go-module",
     "title": "Typical Go module",
@@ -27,6 +27,7 @@
     "fork": false,
     "upstream": null,
     "license": "MIT",
+    "series": "typical-go",
     "guides": {
       "human": "docs/",
       "agent": "docs/agents/"
@@ -37,9 +38,9 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-module",
-      "tag": "v1.2.1",
-      "notes": "https://go-module.octolab.org/changelog/v1.2.1/",
-      "slogan": "A site that agents and search engines read"
+      "tag": "v1.2.2",
+      "notes": "https://go-module.octolab.org/changelog/v1.2.2/",
+      "slogan": "Find the module template's guides"
     }
   ],
   "thumb": "thumb.png",
