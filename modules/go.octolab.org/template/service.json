@@ -24,10 +24,11 @@
     "hacktoberfest",
     "octolab",
     "quick-start",
+    "series--typical-go",
     "service",
     "template",
     "theme--go-toolkit"
   ],
-  "version": "v1.2.1",
-  "commit": "f9605edd60a42b49b11e8f7cc186e0bad155e505"
+  "version": "v1.2.2",
+  "commit": "c01690df78c15ae2216eef3521c2d2ebe0ca7446"
 }
