@@ -96,7 +96,7 @@ then <http://127.0.0.1:8040/>.
 | A name is freed | the maintainer removes its line from `ownership.yml`, in a commit of its own, once nothing of the name is left (a mark counts) |
 | A module is renamed in the catalog | the maintainer moves `catalog/<old>/` and `history/<old>/` to the new name with `project.name`, in one commit with the entry and the line of `ownership.yml`, renamed and sorted |
 | A repository is renamed or moved | nothing: its id stays, and its next publication rewrites the `owner/repo` of its lines |
-| A new version of vanity-action | the pin in the `vet` of `cd.urls.yml` and `Makefile` (a commit, `# vX.Y.Z` next to it), before any publisher moves to it; a version of a newer contract waits for `schema` of `hugs.json` and the version of Hugs that reads it |
+| A new version of vanity-action | the pin in `.github/actions/reader/action.yml` used by CI, delivery and `make validate` (a commit, `# vX.Y.Z` next to it), before any publisher moves to it; a version of a newer contract waits for `schema` of `hugs.json` and the version of Hugs that reads it |
 | A new version of Hugs | its commit in every `uses: octolab/hugs@<sha>` of `cd.urls.yml` and `ci.yml`, one commit; Dependabot proposes it |
 | A new site of the showcase | none: the host of `site` in `hugs.json` is the host of every module path, so the site of vanity does not move |
 | A neighbour, the page's look or texts | in Hugs and the lock of its family, not here |

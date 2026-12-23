@@ -110,7 +110,7 @@ jobs:
           echo "base=${base}" >> "${GITHUB_OUTPUT}"
           echo "Last deployed: ${base:-none}"
 
-      # the check of the catalog by vanity-action at the version this file
+      # the check of the catalog by vanity-action at the version the reader
       # pins: hugs.json, every record against the contract, its bytes, the
       # invariants of modules/ and the agreement of the records, one module
       # name to one repository_id among them, on the whole tree
@@ -118,7 +118,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Check the catalog
-        run: npx --yes github:octomation/vanity-action#0c216a314e331f86fd5a0ccc021587b80c1cfc83 vet . # v0.3.1
+        uses: ./.github/actions/reader
 
       # releases displace the seeds (version null) dumped from the submodules
       - name: Report the self-publishing progress
@@ -132,7 +132,7 @@ jobs:
       # record against the contract, the files they name, the agreement of a
       # card and its version, and no card or module on a path of the site
       - name: Check the showcase with Hugs
-        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
+        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
         with:
           command: check
           root: .
@@ -182,7 +182,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
-        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
+        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
         with:
           command: build
           root: .
@@ -251,7 +251,7 @@ jobs:
       # live commit that main lost to a rewind or a rewrite gives way to the
       # head of main, with a warning
       - name: Guard the live site
-        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
+        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
         with:
           command: guard
           sha: ${{ needs.check.outputs.sha }}

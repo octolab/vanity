@@ -1,0 +1,9 @@
+name: Check the showcase
+description: Check the published records with the action that writes them.
+runs:
+  using: composite
+  steps:
+    - uses: octomation/vanity-action@97ad485a13f7ffd0c2b9897258d6e14ce17580fe # v0.3.3
+      with:
+        command: vet
+        path: .

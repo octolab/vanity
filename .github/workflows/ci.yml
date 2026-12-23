@@ -52,15 +52,15 @@ jobs:
       - name: Set up Node.js environment
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
-      # the check of the catalog by vanity-action at the commit the Makefile
+      # the check of the catalog by vanity-action at the commit the reader
       # pins: hugs.json, the records against the contract, their bytes, the
       # invariants of modules/ and the agreement of the records
       - name: Check the catalog
-        run: make validate
+        uses: ./.github/actions/reader
       # Hugs checks the showcase and builds its site with the manifest of
       # every file it wrote; bin/verify.py checks the build against it
       - name: Build the site with Hugs
-        uses: octolab/hugs@1a0afb5db1549cacf96a9dd87dd7c0e930427875 # v0.2.5
+        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
         with:
           command: build
           root: .
