@@ -4,14 +4,14 @@
   "profile": "published",
   "repository_id": 229588315,
   "repository": "octomation/go-tool",
-  "tag": "v1.2.1",
-  "sha": "030591a1f29ca04063e3d88b57b39bcd2c365f97",
-  "published_at": "2026-12-21T13:29:59Z",
-  "slogan": "A site that agents and search engines read",
+  "tag": "v1.2.2",
+  "sha": "90f935fb2a09cb2428ffc5d42f1f9fa644cb51f2",
+  "published_at": "2026-12-23T09:41:49Z",
+  "slogan": "Find the tool template's guides",
   "links": {
-    "release": "https://github.com/octomation/go-tool/releases/tag/v1.2.1"
+    "release": "https://github.com/octomation/go-tool/releases/tag/v1.2.2"
   },
-  "written_by": "octomation/vanity-action@v0.3.0",
+  "written_by": "octomation/vanity-action@v0.3.1",
   "project": {
     "name": "go-tool",
     "title": "Typical Go tool",
@@ -27,6 +27,7 @@
     "fork": false,
     "upstream": null,
     "license": "MIT",
+    "series": "typical-go",
     "guides": {
       "human": "docs/",
       "agent": "docs/agents/"
@@ -37,7 +38,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "go-tool",
-      "tag": "v1.2.1",
+      "tag": "v1.2.2",
       "package": "formula",
       "service": false
     },
@@ -45,15 +46,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "go-tool",
-      "tag": "v1.2.1",
-      "notes": "https://go-tool.octolab.org/changelog/v1.2.1/",
-      "slogan": "A site that agents and search engines read"
+      "tag": "v1.2.2",
+      "notes": "https://go-tool.octolab.org/changelog/v1.2.2/",
+      "slogan": "Find the tool template's guides"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "go-tool",
-      "tag": "v1.2.1",
+      "tag": "v1.2.2",
       "since": null,
       "platforms": [
         "darwin/amd64",
