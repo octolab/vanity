@@ -13,17 +13,6 @@ go-yaml keep template paths; 14 projects stay on `github.com/kamilsk/…`; the
 history of `octolab/protocol` diverges from its tags; tags without the `v`
 prefix; the archived breakit.
 
-## Watch
-
-- [ ] **Before a module publishes with octomation/vanity-action v0.3.0**
-  (by hand or from Dependabot): the catalog takes what that version writes
-  from a publisher, `catalog/<name>/index.json` with `thumb.png` and
-  `history/<name>/<tag>.json` of contract 1 of Hugs, checks them with
-  `vanity-action vet` at the commit it pins (`# v0.3.0`), and Hugs builds the
-  pages from them. Proven when the first module publishes with v0.3.0 and the
-  delivery of that commit is green; until then the modules stay on their
-  earlier pin.
-
 ## Checks by occasion
 
 Not open work: what to check each time the occasion comes.
