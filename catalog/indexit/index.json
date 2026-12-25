@@ -4,19 +4,19 @@
   "profile": "published",
   "repository_id": 1230552290,
   "repository": "octopot/indexit",
-  "tag": "v0.5.0",
-  "sha": "b3eb531e3d827c16f0892474cd240d19792a1ab4",
-  "published_at": "2026-12-25T16:43:04Z",
-  "slogan": "Apple Notes in your terminal",
+  "tag": "v0.5.1",
+  "sha": "3bee4b16cae144eb0538d26c38c99d6215e8a78d",
+  "published_at": "2026-12-25T17:26:31Z",
+  "slogan": "Apple Reminders, list by list",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.0"
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.1"
   },
   "written_by": "octomation/vanity-action@v0.4.0",
   "project": {
     "name": "indexit",
     "title": "indexit",
     "about": "It's all indexed.",
-    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes by account and folder and save notes as Markdown. Both sources work with the bundled skill for coding agents.",
+    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes and Reminders and save selected notes or tasks as Markdown. All three sources work with the bundled skill for coding agents.",
     "emoji": "\ud83d\uddc3\ufe0f",
     "url": "https://indexit.octolab.org/",
     "kind": "service",
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "indexit",
-      "tag": "v0.5.0",
+      "tag": "v0.5.1",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "indexit",
-      "tag": "v0.5.0",
-      "notes": "https://indexit.octolab.org/changelog/v0.5.0/",
-      "slogan": "Apple Notes in your terminal"
+      "tag": "v0.5.1",
+      "notes": "https://indexit.octolab.org/changelog/v0.5.1/",
+      "slogan": "Apple Reminders, list by list"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "indexit",
-      "tag": "v0.5.0",
+      "tag": "v0.5.1",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,7 +66,7 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "indexit",
-      "tag": "v0.5.0",
+      "tag": "v0.5.1",
       "skills": [
         "indexit"
       ]
@@ -85,6 +85,7 @@
     "go.octolab.org/toolset/indexit/internal/command/apple",
     "go.octolab.org/toolset/indexit/internal/command/apple/internal/automation",
     "go.octolab.org/toolset/indexit/internal/command/apple/notes",
+    "go.octolab.org/toolset/indexit/internal/command/apple/reminders",
     "go.octolab.org/toolset/indexit/internal/command/selection",
     "go.octolab.org/toolset/indexit/internal/command/telegram",
     "go.octolab.org/toolset/indexit/internal/config",

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 1230552290,
+  "tag": "v0.5.1",
+  "sha": "3bee4b16cae144eb0538d26c38c99d6215e8a78d",
+  "published_at": "2026-12-25T17:26:31Z",
+  "listed_at": "2026-12-25T17:27:44Z",
+  "slogan": "Apple Reminders, list by list",
+  "links": {
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.1"
+  },
+  "notes": {
+    "url": "https://indexit.octolab.org/changelog/v0.5.1/",
+    "slogan": "Apple Reminders, list by list"
+  },
+  "written_by": "octomation/vanity-action@v0.4.0",
+  "module": "go.octolab.org/toolset/indexit",
+  "main_packages": [
+    "go.octolab.org/toolset/indexit"
+  ]
+}
