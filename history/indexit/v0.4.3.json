@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 1230552290,
+  "tag": "v0.4.3",
+  "sha": "d4f70e7fcbe8d0ba7663de6a0deee1482da0c27f",
+  "published_at": "2026-12-25T13:08:45Z",
+  "listed_at": "2026-12-25T13:10:02Z",
+  "slogan": "Telegram API layer 237",
+  "links": {
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.4.3"
+  },
+  "notes": {
+    "url": "https://indexit.octolab.org/changelog/v0.4.3/",
+    "slogan": "Telegram API layer 237"
+  },
+  "written_by": "octomation/vanity-action@v0.4.0",
+  "module": "go.octolab.org/toolset/indexit",
+  "main_packages": [
+    "go.octolab.org/toolset/indexit"
+  ]
+}

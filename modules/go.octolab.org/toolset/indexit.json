@@ -33,13 +33,16 @@
   ],
   "topics": [
     "cli",
+    "family--octolab",
     "go",
     "index",
+    "kind--service",
     "octolab",
     "telegram",
+    "theme--knowledge",
     "tool",
     "toolset"
   ],
-  "version": "v0.4.2",
-  "commit": "9630246284a552c964867982f4cc302594bd71aa"
+  "version": "v0.4.3",
+  "commit": "d4f70e7fcbe8d0ba7663de6a0deee1482da0c27f"
 }
