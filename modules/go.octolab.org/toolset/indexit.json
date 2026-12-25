@@ -11,10 +11,15 @@
     "/internal",
     "/internal/buildinfo",
     "/internal/command",
+    "/internal/command/apple",
+    "/internal/command/apple/internal/automation",
+    "/internal/command/apple/notes",
+    "/internal/command/selection",
     "/internal/command/telegram",
     "/internal/config",
     "/internal/dashboard",
     "/internal/exitcode",
+    "/internal/export",
     "/internal/filelock",
     "/internal/log",
     "/internal/preview",
@@ -29,6 +34,7 @@
     "/internal/telegram/proxy",
     "/internal/telegram/session",
     "/internal/telegram/uid",
+    "/internal/terminal",
     "/skills"
   ],
   "topics": [
@@ -43,6 +49,6 @@
     "tool",
     "toolset"
   ],
-  "version": "v0.4.3",
-  "commit": "d4f70e7fcbe8d0ba7663de6a0deee1482da0c27f"
+  "version": "v0.5.0",
+  "commit": "b3eb531e3d827c16f0892474cd240d19792a1ab4"
 }
