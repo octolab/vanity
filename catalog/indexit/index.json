@@ -4,19 +4,19 @@
   "profile": "published",
   "repository_id": 1230552290,
   "repository": "octopot/indexit",
-  "tag": "v0.5.1",
-  "sha": "3bee4b16cae144eb0538d26c38c99d6215e8a78d",
-  "published_at": "2026-12-25T17:26:31Z",
-  "slogan": "Apple Reminders, list by list",
+  "tag": "v0.5.2",
+  "sha": "6a0243d5d81de0fea873bfdfb81c40045038d8da",
+  "published_at": "2026-12-25T18:12:56Z",
+  "slogan": "Voice Memos, ready to transcribe",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.1"
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.2"
   },
   "written_by": "octomation/vanity-action@v0.4.0",
   "project": {
     "name": "indexit",
     "title": "indexit",
     "about": "It's all indexed.",
-    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes and Reminders and save selected notes or tasks as Markdown. All three sources work with the bundled skill for coding agents.",
+    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes and Reminders and save selected notes or tasks as Markdown. Copy Voice Memos from your Mac library or a folder of recordings for transcription. All four sources work with the bundled skill for coding agents.",
     "emoji": "\ud83d\uddc3\ufe0f",
     "url": "https://indexit.octolab.org/",
     "kind": "service",
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "indexit",
-      "tag": "v0.5.1",
+      "tag": "v0.5.2",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "indexit",
-      "tag": "v0.5.1",
-      "notes": "https://indexit.octolab.org/changelog/v0.5.1/",
-      "slogan": "Apple Reminders, list by list"
+      "tag": "v0.5.2",
+      "notes": "https://indexit.octolab.org/changelog/v0.5.2/",
+      "slogan": "Voice Memos, ready to transcribe"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "indexit",
-      "tag": "v0.5.1",
+      "tag": "v0.5.2",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,7 +66,7 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "indexit",
-      "tag": "v0.5.1",
+      "tag": "v0.5.2",
       "skills": [
         "indexit"
       ]
@@ -84,6 +84,7 @@
     "go.octolab.org/toolset/indexit/internal/command",
     "go.octolab.org/toolset/indexit/internal/command/apple",
     "go.octolab.org/toolset/indexit/internal/command/apple/internal/automation",
+    "go.octolab.org/toolset/indexit/internal/command/apple/memos",
     "go.octolab.org/toolset/indexit/internal/command/apple/notes",
     "go.octolab.org/toolset/indexit/internal/command/apple/reminders",
     "go.octolab.org/toolset/indexit/internal/command/selection",

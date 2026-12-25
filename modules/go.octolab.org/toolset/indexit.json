@@ -13,6 +13,7 @@
     "/internal/command",
     "/internal/command/apple",
     "/internal/command/apple/internal/automation",
+    "/internal/command/apple/memos",
     "/internal/command/apple/notes",
     "/internal/command/apple/reminders",
     "/internal/command/selection",
@@ -50,6 +51,6 @@
     "tool",
     "toolset"
   ],
-  "version": "v0.5.1",
-  "commit": "3bee4b16cae144eb0538d26c38c99d6215e8a78d"
+  "version": "v0.5.2",
+  "commit": "6a0243d5d81de0fea873bfdfb81c40045038d8da"
 }
