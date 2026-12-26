@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 1230552290,
   "repository": "octopot/indexit",
-  "tag": "v0.5.2",
-  "sha": "6a0243d5d81de0fea873bfdfb81c40045038d8da",
-  "published_at": "2026-12-25T18:12:56Z",
-  "slogan": "Voice Memos, ready to transcribe",
+  "tag": "v0.5.3",
+  "sha": "1796340bd1ab3c930eee87d8c66ded33b4c338f9",
+  "published_at": "2026-12-26T12:05:57Z",
+  "slogan": "Bring your data home",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.2"
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.3"
   },
   "written_by": "octomation/vanity-action@v0.4.0",
   "project": {
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "indexit",
-      "tag": "v0.5.2",
+      "tag": "v0.5.3",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "indexit",
-      "tag": "v0.5.2",
-      "notes": "https://indexit.octolab.org/changelog/v0.5.2/",
-      "slogan": "Voice Memos, ready to transcribe"
+      "tag": "v0.5.3",
+      "notes": "https://indexit.octolab.org/changelog/v0.5.3/",
+      "slogan": "Bring your data home"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "indexit",
-      "tag": "v0.5.2",
+      "tag": "v0.5.3",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,13 +66,13 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "indexit",
-      "tag": "v0.5.2",
+      "tag": "v0.5.3",
       "skills": [
         "indexit"
       ]
     }
   ],
-  "thumb": null,
+  "thumb": "thumb.png",
   "module": "go.octolab.org/toolset/indexit",
   "main_packages": [
     "go.octolab.org/toolset/indexit"
