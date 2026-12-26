@@ -12,10 +12,13 @@
     "/internal/buildinfo",
     "/internal/command",
     "/internal/command/apple",
+    "/internal/command/apple/health",
+    "/internal/command/apple/health/internal/syncstore",
     "/internal/command/apple/internal/automation",
     "/internal/command/apple/memos",
     "/internal/command/apple/notes",
     "/internal/command/apple/reminders",
+    "/internal/command/internal/terminalqr",
     "/internal/command/selection",
     "/internal/command/telegram",
     "/internal/config",
@@ -51,6 +54,6 @@
     "tool",
     "toolset"
   ],
-  "version": "v0.5.3",
-  "commit": "1796340bd1ab3c930eee87d8c66ded33b4c338f9"
+  "version": "v0.5.4",
+  "commit": "f426bf21b6f60a2c873c0224b1d5ce3613ad7902"
 }

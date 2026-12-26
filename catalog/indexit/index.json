@@ -4,19 +4,19 @@
   "profile": "published",
   "repository_id": 1230552290,
   "repository": "octopot/indexit",
-  "tag": "v0.5.3",
-  "sha": "1796340bd1ab3c930eee87d8c66ded33b4c338f9",
-  "published_at": "2026-12-26T12:05:57Z",
-  "slogan": "Bring your data home",
+  "tag": "v0.5.4",
+  "sha": "f426bf21b6f60a2c873c0224b1d5ce3613ad7902",
+  "published_at": "2026-12-26T18:51:29Z",
+  "slogan": "Bring your health history home",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.3"
+    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.4"
   },
   "written_by": "octomation/vanity-action@v0.4.0",
   "project": {
     "name": "indexit",
     "title": "indexit",
     "about": "It's all indexed.",
-    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes and Reminders and save selected notes or tasks as Markdown. Copy Voice Memos from your Mac library or a folder of recordings for transcription. All four sources work with the bundled skill for coding agents.",
+    "description": "Export Telegram conversations, photos and files on macOS or Linux. On macOS, browse Apple Notes and Reminders and save selected notes or tasks as Markdown. Copy Voice Memos from your Mac library or a folder of recordings for transcription. Receive selected Apple Health records from the Octopus iPhone app. All five sources work with the bundled skill for coding agents.",
     "emoji": "\ud83d\uddc3\ufe0f",
     "url": "https://indexit.octolab.org/",
     "kind": "service",
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "indexit",
-      "tag": "v0.5.3",
+      "tag": "v0.5.4",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "indexit",
-      "tag": "v0.5.3",
-      "notes": "https://indexit.octolab.org/changelog/v0.5.3/",
-      "slogan": "Bring your data home"
+      "tag": "v0.5.4",
+      "notes": "https://indexit.octolab.org/changelog/v0.5.4/",
+      "slogan": "Bring your health history home"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "indexit",
-      "tag": "v0.5.3",
+      "tag": "v0.5.4",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,7 +66,7 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "indexit",
-      "tag": "v0.5.3",
+      "tag": "v0.5.4",
       "skills": [
         "indexit"
       ]
@@ -83,10 +83,13 @@
     "go.octolab.org/toolset/indexit/internal/buildinfo",
     "go.octolab.org/toolset/indexit/internal/command",
     "go.octolab.org/toolset/indexit/internal/command/apple",
+    "go.octolab.org/toolset/indexit/internal/command/apple/health",
+    "go.octolab.org/toolset/indexit/internal/command/apple/health/internal/syncstore",
     "go.octolab.org/toolset/indexit/internal/command/apple/internal/automation",
     "go.octolab.org/toolset/indexit/internal/command/apple/memos",
     "go.octolab.org/toolset/indexit/internal/command/apple/notes",
     "go.octolab.org/toolset/indexit/internal/command/apple/reminders",
+    "go.octolab.org/toolset/indexit/internal/command/internal/terminalqr",
     "go.octolab.org/toolset/indexit/internal/command/selection",
     "go.octolab.org/toolset/indexit/internal/command/telegram",
     "go.octolab.org/toolset/indexit/internal/config",
