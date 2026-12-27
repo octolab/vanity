@@ -60,7 +60,7 @@ jobs:
       # Hugs checks the showcase and builds its site with the manifest of
       # every file it wrote; bin/verify.py checks the build against it
       - name: Build the site with Hugs
-        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+        uses: octolab/hugs@7fcf3a50181f8694f504edc460650fa691c0ed45 # v0.3.0
         with:
           command: build
           root: .

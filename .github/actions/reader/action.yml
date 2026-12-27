@@ -3,7 +3,7 @@ description: Check the published records with the action that writes them.
 runs:
   using: composite
   steps:
-    - uses: octomation/vanity-action@97ad485a13f7ffd0c2b9897258d6e14ce17580fe # v0.3.3
+    - uses: octomation/vanity-action@d4f69ef39b6f3463c762a035594d705ad144cdd1 # v0.5.0
       with:
         command: vet
         path: .

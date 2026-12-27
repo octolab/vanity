@@ -132,7 +132,7 @@ jobs:
       # record against the contract, the files they name, the agreement of a
       # card and its version, and no card or module on a path of the site
       - name: Check the showcase with Hugs
-        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+        uses: octolab/hugs@7fcf3a50181f8694f504edc460650fa691c0ed45 # v0.3.0
         with:
           command: check
           root: .
@@ -182,7 +182,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Build the site with Hugs
-        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+        uses: octolab/hugs@7fcf3a50181f8694f504edc460650fa691c0ed45 # v0.3.0
         with:
           command: build
           root: .
@@ -251,7 +251,7 @@ jobs:
       # live commit that main lost to a rewind or a rewrite gives way to the
       # head of main, with a warning
       - name: Guard the live site
-        uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+        uses: octolab/hugs@7fcf3a50181f8694f504edc460650fa691c0ed45 # v0.3.0
         with:
           command: guard
           sha: ${{ needs.check.outputs.sha }}
