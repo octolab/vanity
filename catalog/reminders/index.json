@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "type": "vanity",
-  "profile": "derived",
+  "profile": "published",
   "repository_id": 1477481831,
   "repository": "tact-app/reminders",
-  "tag": "v0.1.0",
-  "sha": "b1034fd9a389f9a48db64c31f5d280efd118d1a4",
-  "published_at": "2026-11-30T16:34:36Z",
-  "slogan": "Reminders with working windows",
+  "tag": "v0.1.1",
+  "sha": "66a7d6d49d04624b19b26a7767732ecd2de85f8a",
+  "published_at": "2026-12-29T09:54:33Z",
+  "slogan": "A shorter name for the CLI skill",
   "links": {
-    "release": "https://github.com/tact-app/reminders/releases/tag/v0.1.0"
+    "release": "https://github.com/tact-app/reminders/releases/tag/v0.1.1"
   },
-  "written_by": "octomation/vanity-action@v0.2.0",
+  "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
     "name": "reminders",
     "title": "Tact Reminders",
@@ -26,9 +26,46 @@
     "archived": false,
     "fork": false,
     "upstream": null,
-    "license": "MIT"
+    "license": "MIT",
+    "guides": {
+      "human": "quickstart/",
+      "agent": "agents/"
+    }
   },
-  "thumb": null,
+  "neighbors": [
+    {
+      "type": "brew",
+      "showcase": "octolab/homebrew-tap",
+      "name": "reminders",
+      "tag": "v0.1.1",
+      "package": "formula",
+      "service": true
+    },
+    {
+      "type": "install",
+      "showcase": "octolab/install",
+      "name": "reminders",
+      "tag": "v0.1.1",
+      "since": null,
+      "platforms": [
+        "darwin/amd64",
+        "darwin/arm64",
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    {
+      "type": "skills",
+      "showcase": "octolab/skills",
+      "name": "reminders",
+      "tag": "v0.1.1",
+      "skills": [
+        "cli",
+        "sync"
+      ]
+    }
+  ],
+  "thumb": "thumb.png",
   "module": "go.octolab.org/tact/reminders",
   "main_packages": [
     "go.octolab.org/tact/reminders/cmd/reminders",
@@ -50,38 +87,5 @@
     "go.octolab.org/tact/reminders/internal/transfer",
     "go.octolab.org/tact/reminders/internal/web",
     "go.octolab.org/tact/reminders/skills"
-  ],
-  "neighbors": [
-    {
-      "type": "install",
-      "showcase": "octolab/install",
-      "name": "reminders",
-      "tag": null,
-      "since": "v0.1.0",
-      "platforms": [
-        "darwin/amd64",
-        "darwin/arm64",
-        "linux/amd64",
-        "linux/arm64"
-      ]
-    },
-    {
-      "type": "brew",
-      "showcase": "octolab/homebrew-tap",
-      "name": "reminders",
-      "tag": null,
-      "package": "formula",
-      "service": true
-    },
-    {
-      "type": "skills",
-      "showcase": "octolab/skills",
-      "name": "reminders",
-      "tag": null,
-      "skills": [
-        "reminders",
-        "sync"
-      ]
-    }
   ]
 }

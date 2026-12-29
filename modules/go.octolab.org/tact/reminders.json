@@ -23,7 +23,11 @@
     "/internal/web",
     "/skills"
   ],
-  "topics": [],
-  "version": "v0.1.0",
-  "commit": "b1034fd9a389f9a48db64c31f5d280efd118d1a4"
+  "topics": [
+    "family--tact",
+    "kind--service",
+    "theme--productivity"
+  ],
+  "version": "v0.1.1",
+  "commit": "66a7d6d49d04624b19b26a7767732ecd2de85f8a"
 }
