@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 325270885,
   "repository": "octomation/maintainer",
-  "tag": "v0.6.3",
-  "sha": "0f5c787752b1131b03d1881da037a88f2e1a4882",
-  "published_at": "2026-12-29T11:35:44Z",
-  "slogan": "Three skills, one plugin",
+  "tag": "v0.6.4",
+  "sha": "9a4d36f0544f2b7b04a509a4691d5d4d5c107082",
+  "published_at": "2026-12-29T18:01:55Z",
+  "slogan": "One confirmed step at a time",
   "links": {
-    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.3"
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.4"
   },
   "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "maintainer",
-      "tag": "v0.6.3",
+      "tag": "v0.6.4",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "maintainer",
-      "tag": "v0.6.3",
-      "notes": "https://maintainer.octolab.org/changelog/v0.6.3/",
-      "slogan": "Three skills, one plugin"
+      "tag": "v0.6.4",
+      "notes": "https://maintainer.octolab.org/changelog/v0.6.4/",
+      "slogan": "One confirmed step at a time"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "maintainer",
-      "tag": "v0.6.3",
+      "tag": "v0.6.4",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,11 +66,12 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "maintainer",
-      "tag": "v0.6.3",
+      "tag": "v0.6.4",
       "skills": [
         "cli",
         "review",
-        "release"
+        "release",
+        "contribute"
       ]
     }
   ],
@@ -91,6 +92,7 @@
     "go.octolab.org/toolset/maintainer/internal/command/service",
     "go.octolab.org/toolset/maintainer/internal/command/status",
     "go.octolab.org/toolset/maintainer/internal/config",
+    "go.octolab.org/toolset/maintainer/internal/contribute",
     "go.octolab.org/toolset/maintainer/internal/model/bitbucket",
     "go.octolab.org/toolset/maintainer/internal/model/git",
     "go.octolab.org/toolset/maintainer/internal/model/github/contribution",

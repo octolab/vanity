@@ -18,6 +18,7 @@
     "/internal/command/service",
     "/internal/command/status",
     "/internal/config",
+    "/internal/contribute",
     "/internal/model/bitbucket",
     "/internal/model/git",
     "/internal/model/github/contribution",
@@ -60,6 +61,6 @@
     "tool",
     "toolset"
   ],
-  "version": "v0.6.3",
-  "commit": "0f5c787752b1131b03d1881da037a88f2e1a4882"
+  "version": "v0.6.4",
+  "commit": "9a4d36f0544f2b7b04a509a4691d5d4d5c107082"
 }
