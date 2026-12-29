@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 325270885,
+  "tag": "v0.6.3",
+  "sha": "0f5c787752b1131b03d1881da037a88f2e1a4882",
+  "published_at": "2026-12-29T11:35:44Z",
+  "listed_at": "2026-12-29T11:36:55Z",
+  "slogan": "Three skills, one plugin",
+  "links": {
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.3"
+  },
+  "notes": {
+    "url": "https://maintainer.octolab.org/changelog/v0.6.3/",
+    "slogan": "Three skills, one plugin"
+  },
+  "written_by": "octomation/vanity-action@v0.5.0",
+  "module": "go.octolab.org/toolset/maintainer",
+  "main_packages": [
+    "go.octolab.org/toolset/maintainer"
+  ]
+}

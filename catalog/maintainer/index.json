@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "type": "vanity",
-  "profile": "derived",
+  "profile": "published",
   "repository_id": 325270885,
   "repository": "octomation/maintainer",
-  "tag": "v0.6.2",
-  "sha": "8b73de35768ff20dada7cd4930983e92c0513ba4",
-  "published_at": "2026-11-27T18:25:27Z",
-  "slogan": "Room to breathe",
+  "tag": "v0.6.3",
+  "sha": "0f5c787752b1131b03d1881da037a88f2e1a4882",
+  "published_at": "2026-12-29T11:35:44Z",
+  "slogan": "Three skills, one plugin",
   "links": {
-    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.3"
   },
-  "written_by": "octomation/vanity-action@v0.2.0",
+  "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
     "about": "Contribution assistant for open-source projects.",
-    "description": null,
+    "description": "Maintainer helps you track GitHub contributions, find repositories across multiple owners and keep local checkouts up to date.",
     "emoji": "\ud83d\udc68\u200d\ud83d\udd27",
     "url": "https://maintainer.octolab.org/",
     "kind": "service",
@@ -26,9 +26,55 @@
     "archived": false,
     "fork": false,
     "upstream": null,
-    "license": "MIT"
+    "license": "MIT",
+    "guides": {
+      "human": "quickstart/",
+      "agent": "agents/"
+    }
   },
-  "thumb": null,
+  "neighbors": [
+    {
+      "type": "brew",
+      "showcase": "octolab/homebrew-tap",
+      "name": "maintainer",
+      "tag": "v0.6.3",
+      "package": "formula",
+      "service": true
+    },
+    {
+      "type": "changelog",
+      "showcase": "octolab/changelog",
+      "name": "maintainer",
+      "tag": "v0.6.3",
+      "notes": "https://maintainer.octolab.org/changelog/v0.6.3/",
+      "slogan": "Three skills, one plugin"
+    },
+    {
+      "type": "install",
+      "showcase": "octolab/install",
+      "name": "maintainer",
+      "tag": "v0.6.3",
+      "since": null,
+      "platforms": [
+        "darwin/amd64",
+        "darwin/arm64",
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    {
+      "type": "skills",
+      "showcase": "octolab/skills",
+      "name": "maintainer",
+      "tag": "v0.6.3",
+      "skills": [
+        "cli",
+        "review",
+        "release"
+      ]
+    }
+  ],
+  "thumb": "thumb.png",
   "module": "go.octolab.org/toolset/maintainer",
   "main_packages": [
     "go.octolab.org/toolset/maintainer"
@@ -75,38 +121,5 @@
     "go.octolab.org/toolset/maintainer/internal/state",
     "go.octolab.org/toolset/maintainer/skills",
     "go.octolab.org/toolset/maintainer/web"
-  ],
-  "neighbors": [
-    {
-      "type": "install",
-      "showcase": "octolab/install",
-      "name": "maintainer",
-      "tag": null,
-      "since": "v0.6.2",
-      "platforms": [
-        "darwin/amd64",
-        "darwin/arm64",
-        "linux/amd64",
-        "linux/arm64"
-      ]
-    },
-    {
-      "type": "brew",
-      "showcase": "octolab/homebrew-tap",
-      "name": "maintainer",
-      "tag": null,
-      "package": "formula",
-      "service": true
-    },
-    {
-      "type": "skills",
-      "showcase": "octolab/skills",
-      "name": "maintainer",
-      "tag": null,
-      "skills": [
-        "maintainer",
-        "review"
-      ]
-    }
   ]
 }

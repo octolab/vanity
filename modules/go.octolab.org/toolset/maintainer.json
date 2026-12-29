@@ -51,12 +51,15 @@
   ],
   "topics": [
     "cli",
+    "family--octolab",
     "github",
     "go",
+    "kind--service",
     "octolab",
+    "theme--dev-workflow",
     "tool",
     "toolset"
   ],
-  "version": "v0.6.2",
-  "commit": "8b73de35768ff20dada7cd4930983e92c0513ba4"
+  "version": "v0.6.3",
+  "commit": "0f5c787752b1131b03d1881da037a88f2e1a4882"
 }
