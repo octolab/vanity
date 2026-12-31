@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 325270885,
   "repository": "octomation/maintainer",
-  "tag": "v0.6.4",
-  "sha": "9a4d36f0544f2b7b04a509a4691d5d4d5c107082",
-  "published_at": "2026-12-29T18:01:55Z",
-  "slogan": "One confirmed step at a time",
+  "tag": "v0.6.5",
+  "sha": "818e0d6046c5c8f710be6354b39f258fb065bef3",
+  "published_at": "2026-12-31T10:58:29Z",
+  "slogan": "Plan the batch from Git",
   "links": {
-    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.4"
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.5"
   },
   "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "maintainer",
-      "tag": "v0.6.4",
+      "tag": "v0.6.5",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "maintainer",
-      "tag": "v0.6.4",
-      "notes": "https://maintainer.octolab.org/changelog/v0.6.4/",
-      "slogan": "One confirmed step at a time"
+      "tag": "v0.6.5",
+      "notes": "https://maintainer.octolab.org/changelog/v0.6.5/",
+      "slogan": "Plan the batch from Git"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "maintainer",
-      "tag": "v0.6.4",
+      "tag": "v0.6.5",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,7 +66,7 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "maintainer",
-      "tag": "v0.6.4",
+      "tag": "v0.6.5",
       "skills": [
         "cli",
         "review",

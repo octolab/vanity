@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "type": "vanity",
+  "profile": "published",
+  "repository_id": 325270885,
+  "tag": "v0.6.5",
+  "sha": "818e0d6046c5c8f710be6354b39f258fb065bef3",
+  "published_at": "2026-12-31T10:58:29Z",
+  "listed_at": "2026-12-31T10:59:44Z",
+  "slogan": "Plan the batch from Git",
+  "links": {
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.5"
+  },
+  "notes": {
+    "url": "https://maintainer.octolab.org/changelog/v0.6.5/",
+    "slogan": "Plan the batch from Git"
+  },
+  "written_by": "octomation/vanity-action@v0.5.0",
+  "module": "go.octolab.org/toolset/maintainer",
+  "main_packages": [
+    "go.octolab.org/toolset/maintainer"
+  ]
+}
