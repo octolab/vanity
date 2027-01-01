@@ -4,12 +4,12 @@
   "profile": "published",
   "repository_id": 325270885,
   "repository": "octomation/maintainer",
-  "tag": "v0.6.5",
-  "sha": "818e0d6046c5c8f710be6354b39f258fb065bef3",
-  "published_at": "2026-12-31T10:58:29Z",
-  "slogan": "Plan the batch from Git",
+  "tag": "v0.6.6",
+  "sha": "c35451ff25e211bb1ed6460aa3bd981c74c8694f",
+  "published_at": "2027-01-01T16:04:15Z",
+  "slogan": "Use today\u2019s remaining slots",
   "links": {
-    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.5"
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.6"
   },
   "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
@@ -37,7 +37,7 @@
       "type": "brew",
       "showcase": "octolab/homebrew-tap",
       "name": "maintainer",
-      "tag": "v0.6.5",
+      "tag": "v0.6.6",
       "package": "formula",
       "service": true
     },
@@ -45,15 +45,15 @@
       "type": "changelog",
       "showcase": "octolab/changelog",
       "name": "maintainer",
-      "tag": "v0.6.5",
-      "notes": "https://maintainer.octolab.org/changelog/v0.6.5/",
-      "slogan": "Plan the batch from Git"
+      "tag": "v0.6.6",
+      "notes": "https://maintainer.octolab.org/changelog/v0.6.6/",
+      "slogan": "Use today\u2019s remaining slots"
     },
     {
       "type": "install",
       "showcase": "octolab/install",
       "name": "maintainer",
-      "tag": "v0.6.5",
+      "tag": "v0.6.6",
       "since": null,
       "platforms": [
         "darwin/amd64",
@@ -66,7 +66,7 @@
       "type": "skills",
       "showcase": "octolab/skills",
       "name": "maintainer",
-      "tag": "v0.6.5",
+      "tag": "v0.6.6",
       "skills": [
         "cli",
         "review",
