@@ -9,13 +9,13 @@
   "listed_at": "2026-12-26T18:52:38Z",
   "slogan": "Bring your health history home",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.4"
+    "release": "https://github.com/lifeosm/indexit/releases/tag/v0.5.4"
   },
   "notes": {
     "url": "https://indexit.octolab.org/changelog/v0.5.4/",
     "slogan": "Bring your health history home"
   },
-  "written_by": "octomation/vanity-action@v0.4.0",
+  "written_by": "octomation/vanity-action@v0.5.0",
   "module": "go.octolab.org/toolset/indexit",
   "main_packages": [
     "go.octolab.org/toolset/indexit"

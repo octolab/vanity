@@ -3,15 +3,15 @@
   "type": "vanity",
   "profile": "published",
   "repository_id": 1230552290,
-  "repository": "octopot/indexit",
+  "repository": "lifeosm/indexit",
   "tag": "v0.5.4",
   "sha": "f426bf21b6f60a2c873c0224b1d5ce3613ad7902",
   "published_at": "2026-12-26T18:51:29Z",
   "slogan": "Bring your health history home",
   "links": {
-    "release": "https://github.com/octopot/indexit/releases/tag/v0.5.4"
+    "release": "https://github.com/lifeosm/indexit/releases/tag/v0.5.4"
   },
-  "written_by": "octomation/vanity-action@v0.4.0",
+  "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
     "name": "indexit",
     "title": "indexit",
@@ -21,12 +21,13 @@
     "url": "https://indexit.octolab.org/",
     "kind": "service",
     "theme": "knowledge",
-    "family": "octolab",
+    "family": "lifeos",
     "status": "active",
     "archived": false,
     "fork": false,
     "upstream": null,
     "license": "MIT",
+    "series": "data-governance",
     "guides": {
       "human": "quick-start/",
       "agent": "guide/agents/"

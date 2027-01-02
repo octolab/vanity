@@ -15,7 +15,7 @@ go-service: {"256576533": "octomation/go-service"}
 go-tool: {"229588315": "octomation/go-tool"}
 guard: {"146892673": "octopot/guard"}
 inbox: {"502149320": "tact-app/inbox"}
-indexit: {"1230552290": "octopot/indexit"}
+indexit: {"1230552290": "lifeosm/indexit"}
 loop: {"582901826": "octopot/loop"}
 maintainer: {"325270885": "octomation/maintainer"}
 optflow: {"651630435": "octomation/optflow"}
